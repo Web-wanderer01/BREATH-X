@@ -16,8 +16,12 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 // --- DATABASE & PERSISTENCE ---
 const DATA_DIR = path.join(__dirname, '..', 'data');
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+try {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+} catch (e) {
+  // Graceful fallback for serverless read-only environments
 }
 const REPORTS_FILE = path.join(DATA_DIR, 'reports.json');
 
@@ -1029,7 +1033,11 @@ if (!reports || reports.length === 0) {
 }
 
 function saveReports() {
-  fs.writeFileSync(REPORTS_FILE, JSON.stringify(reports, null, 2), 'utf8');
+  try {
+    fs.writeFileSync(REPORTS_FILE, JSON.stringify(reports, null, 2), 'utf8');
+  } catch (e) {
+    // Graceful fallback for read-only serverless filesystems
+  }
 }
 
 const ACTIVE_ALERTS = [
@@ -2471,8 +2479,9 @@ const MIME_TYPES = {
 };
 
 // --- HTTP SERVER HANDLER ---
-const server = http.createServer(async (req, res) => {
-  const parsedUrl = url.parse(req.url, true);
+async function requestHandler(req, res) {
+  const requestUrl = req.originalUrl || req.url;
+  const parsedUrl = url.parse(requestUrl, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
 
@@ -3311,14 +3320,20 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end("404 Not Found");
   }
-});
+}
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`=======================================================`);
-  console.log(`  BREATHE-X Intelligent Urban Air Quality Platform     `);
-  console.log(`  Live Server running at: http://localhost:${PORT}      `);
-  console.log(`  Real-Time Multi-APIs:   Open-Meteo AQ & Weather Grid  `);
-  console.log(`  Regulatory Module:      CAQM GRAP Stage Engine Active `);
-  console.log(`  Health Check:           http://localhost:${PORT}/health `);
-  console.log(`=======================================================`);
-});
+const server = http.createServer(requestHandler);
+
+if (require.main === module) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`=======================================================`);
+    console.log(`  BREATHE-X Intelligent Urban Air Quality Platform     `);
+    console.log(`  Live Server running at: http://localhost:${PORT}      `);
+    console.log(`  Real-Time Multi-APIs:   Open-Meteo AQ & Weather Grid  `);
+    console.log(`  Regulatory Module:      CAQM GRAP Stage Engine Active `);
+    console.log(`  Health Check:           http://localhost:${PORT}/health `);
+    console.log(`=======================================================`);
+  });
+}
+
+module.exports = requestHandler;

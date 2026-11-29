@@ -284,13 +284,23 @@ Output:
 
 ---
 
+## 🌐 Vercel Serverless & Cloud Deployment
+
+BREATHE-X is pre-configured for one-click **Vercel** deployment with zero-config `@vercel/node` serverless functions and edge static file caching:
+
+1. Import `https://github.com/Web-wanderer01/BREATH-X.git` into your [Vercel Dashboard](https://vercel.com).
+2. Framework Preset: **Other** (Root directory: `./`).
+3. Deploy! Vercel serves the high-performance UI from `public/` globally and routes all 31 REST API endpoints through `api/index.js`.
+
+---
+
 ## 🐳 Docker Deployment
 
 Run BREATHE-X in an isolated container:
 
 ```bash
 # Build the Docker image
-docker build -t breathe-x .
+docker build -f docker/Dockerfile -t breathe-x .
 
 # Run the container
 docker run -d -p 3000:3000 --name breathe-x-app breathe-x
