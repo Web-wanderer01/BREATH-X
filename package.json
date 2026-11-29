@@ -4,8 +4,12 @@
   "description": "BREATHE-X: Intelligent Urban Air Quality Assistance Platform",
   "main": "backend/server.js",
   "scripts": {
+    "build": "echo 'Build OK'",
     "start": "node backend/server.js",
     "test": "node tests/test_aqi_calc.js && node tests/test_api.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   },
   "keywords": [
     "air-quality",

@@ -2480,7 +2480,7 @@ const MIME_TYPES = {
 
 // --- HTTP SERVER HANDLER ---
 async function requestHandler(req, res) {
-  const requestUrl = req.originalUrl || req.url;
+  const requestUrl = (req.headers && (req.headers['x-forwarded-uri'] || req.headers['x-matched-path'])) || req.originalUrl || req.url;
   const parsedUrl = url.parse(requestUrl, true);
   const pathname = parsedUrl.pathname;
   const method = req.method;
