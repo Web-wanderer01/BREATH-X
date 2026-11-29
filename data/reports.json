@@ -1,0 +1,47 @@
+[
+  {
+    "id": "rep-001",
+    "category": "garbage_burning",
+    "categoryLabel": "Open Garbage Burning",
+    "description": "Severe plastic and waste burning behind the municipal transfer station emitting dense toxic black smoke.",
+    "locationName": "Ghazipur Landfill Border, East Delhi",
+    "lat": 28.6253,
+    "lon": 77.3298,
+    "urgency": "high",
+    "status": "referred_to_authority",
+    "statusLabel": "Referred to DPCC / Municipal Corp",
+    "upvotes": 24,
+    "author": "Priya S.",
+    "createdAt": "2026-11-27T10:34:32.429Z"
+  },
+  {
+    "id": "rep-002",
+    "category": "construction_dust",
+    "categoryLabel": "Uncovered Construction Site",
+    "description": "Active high-rise excavation without mandatory anti-smog water cannons or windbreak green netting.",
+    "locationName": "Golf Course Road, Sec 54, Gurugram",
+    "lat": 28.4419,
+    "lon": 77.1025,
+    "urgency": "medium",
+    "status": "under_review",
+    "statusLabel": "Under SPCB Field Inspection",
+    "upvotes": 18,
+    "author": "Arun M.",
+    "createdAt": "2026-11-27T05:34:32.438Z"
+  },
+  {
+    "id": "rep-003",
+    "category": "industrial_smoke",
+    "categoryLabel": "Industrial Stack Emissions",
+    "description": "Unfiltered flue gas release during night shift hours with strong chemical sulfur odor.",
+    "locationName": "Mayapuri Industrial Area Phase II, Delhi",
+    "lat": 28.6366,
+    "lon": 77.1265,
+    "urgency": "critical",
+    "status": "submitted",
+    "statusLabel": "Submitted - Verification Pending",
+    "upvotes": 31,
+    "author": "Vikram R.",
+    "createdAt": "2026-11-27T12:34:32.438Z"
+  }
+]

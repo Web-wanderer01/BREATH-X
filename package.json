@@ -1,0 +1,19 @@
+{
+  "name": "breathe-x",
+  "version": "1.0.0",
+  "description": "BREATHE-X: Intelligent Urban Air Quality Assistance Platform",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "test": "node tests/test_aqi_calc.js && node tests/test_api.js"
+  },
+  "keywords": [
+    "air-quality",
+    "aqi",
+    "smart-cities",
+    "health-intelligence",
+    "breathe-x"
+  ],
+  "author": "BREATHE-X Core Team",
+  "license": "MIT"
+}

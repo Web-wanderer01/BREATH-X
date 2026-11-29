@@ -1,0 +1,2342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>BREATHE-X: Intelligent Urban Air Quality Assistance Platform</title>
+  
+  <!-- PWA Manifest & Meta -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#247BFD">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+
+  <!-- Leaflet Maps CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <!-- Chart.js for Trend Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Custom Design System -->
+  <link rel="stylesheet" href="/css/style.css?v=2.1">
+</head>
+<body>
+
+  <!-- Background Ambient Particulate Atmosphere Canvas -->
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- Top Navigation Header -->
+  <header class="app-header">
+    <div class="brand-container" onclick="switchTab('home')">
+      <div class="brand-logo">X</div>
+      <div>
+        <div class="brand-title">BREATHE-X</div>
+        <span class="brand-subtitle">Smart Urban Air Quality Platform</span>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <!-- Universal Location Search (Open-Meteo & CAAQMS Index) -->
+      <div class="search-box-container" style="position: relative; min-width: 220px;">
+        <input type="text" id="global-search-input" class="search-input" placeholder="🔍 Search any locality / town..." oninput="handleGeocodingInput(this.value)" onfocus="if(this.value.length >= 2) handleGeocodingInput(this.value)" autocomplete="off">
+        <div id="search-results-dropdown" class="search-dropdown" style="display: none;"></div>
+      </div>
+
+      <!-- City Selector -->
+      <select id="global-city-select" class="city-select" onchange="changeCity(this.value)">
+        <option value="Delhi">📍 Delhi NCR</option>
+        <option value="Mumbai">📍 Mumbai</option>
+        <option value="Bengaluru">📍 Bengaluru</option>
+        <option value="Kolkata">📍 Kolkata</option>
+        <option value="Chennai">📍 Chennai</option>
+        <option value="Hyderabad">📍 Hyderabad</option>
+        <option value="Pune">📍 Pune</option>
+      </select>
+
+      <!-- Locate Me (GPS) Button -->
+      <button class="btn-pill btn-gps" id="locate-me-btn" onclick="useCurrentLocation()" title="Use Live GPS Coordinates">
+        <span>📍</span> <span>Locate Me</span>
+      </button>
+
+      <!-- AQI Scale Toggle -->
+      <button class="btn-pill" id="scale-toggle-btn" onclick="toggleAQIScale()">
+        <span>Scale:</span> <strong id="scale-label">IND NAQI</strong>
+      </button>
+
+      <!-- Viewport Mode Toggle (Desktop vs Mobile Frame) -->
+      <button class="btn-pill" id="frame-toggle-btn" onclick="toggleViewportMode()" title="Toggle Mobile App Frame View">
+        <span id="frame-icon">📱</span> <span id="frame-text">Mobile View</span>
+      </button>
+
+      <!-- Live Sync Status -->
+      <div class="live-badge" id="live-indicator">
+        <span class="pulsing-dot"></span>
+        <span id="live-feed-badge-text">LIVE REAL-TIME STREAM</span>
+        <span id="sync-countdown" style="font-size: 0.72rem; color: var(--cyan-accent); margin-left: 0.35rem; font-weight: 800;">30s</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Viewport Container -->
+  <div class="app-viewport" id="viewport-container">
+    <div class="main-content">
+
+      <!-- Navigation Tabs (Desktop Top Tabs) -->
+      <nav class="tabs-navigation">
+        <button class="tab-btn active" data-tab="home" onclick="switchTab('home')">
+          <span>📊</span> Dashboard
+        </button>
+        <button class="tab-btn" data-tab="explore" onclick="switchTab('explore')">
+          <span>🗺️</span> Explore Map
+        </button>
+        <button class="tab-btn" data-tab="routes" onclick="switchTab('routes')">
+          <span>🧭</span> Clean Routes
+        </button>
+        <button class="tab-btn" data-tab="iaq" onclick="switchTab('iaq')">
+          <span>🏠</span> Purifier & IAQ
+        </button>
+        <button class="tab-btn" data-tab="exposure" onclick="switchTab('exposure')">
+          <span>🫁</span> Dose Tracker
+        </button>
+        <button class="tab-btn" data-tab="assistant" onclick="switchTab('assistant')">
+          <span>🤖</span> AI Copilot
+        </button>
+        <button class="tab-btn" data-tab="reports" onclick="switchTab('reports')">
+          <span>📢</span> Citizen Reports
+        </button>
+        <button class="tab-btn" data-tab="simulator" onclick="switchTab('simulator')">
+          <span>🧪</span> Policy Lab
+        </button>
+        <button class="tab-btn" data-tab="realestate" onclick="switchTab('realestate')">
+          <span>🏡</span> Breathe Score
+        </button>
+        <button class="tab-btn" data-tab="smogcam" onclick="switchTab('smogcam')">
+          <span>📸</span> SmogCam AI
+        </button>
+        <button class="tab-btn" data-tab="audioai" onclick="switchTab('audioai')">
+          <span>🎙️</span> WheezeGuard
+        </button>
+        <button class="tab-btn" data-tab="hardware" onclick="switchTab('hardware')">
+          <span>🛠️</span> DIY IoT Mesh
+        </button>
+        <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')">
+          <span>⚙️</span> Admin & Feeds
+        </button>
+      </nav>
+
+      <!-- ========================================== -->
+      <!-- TAB 1: HOME DASHBOARD                      -->
+      <!-- ========================================== -->
+      <section id="tab-home" class="tab-panel active">
+        
+        <!-- Active Environmental Alert Banner (if any) -->
+        <div id="alert-banner-container" style="margin-bottom: 1.25rem;"></div>
+
+        <!-- All-India Emergency Clean Air Radio Bulletin (Hindi + English) -->
+        <div class="radio-bulletin-card" style="margin-bottom: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <div style="font-size: 2rem;">📻</div>
+              <div>
+                <div style="font-size: 1.05rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 0.5rem;">
+                  <span>BREATHE-X Clean Air Emergency Radio</span>
+                  <span class="live-badge" style="background: rgba(239, 68, 68, 0.2); color: #EF4444; font-size: 0.7rem;">98.4 FM AIRSHED RELAY</span>
+                </div>
+                <div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.15rem;">
+                  Live official emergency broadcast synthesized with Web Speech & acoustic alert chimes
+                </div>
+              </div>
+            </div>
+
+            <!-- Language Toggle & Play Controls -->
+            <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+              <div style="display: flex; background: rgba(7, 20, 38, 0.8); border: 1px solid var(--border-subtle); border-radius: 9999px; padding: 2px;">
+                <button id="radio-lang-hi" class="btn-pill active" onclick="setRadioLanguage('hi')" style="font-size: 0.75rem; padding: 0.3rem 0.85rem;">🇮🇳 हिंदी (Hindi)</button>
+                <button id="radio-lang-en" class="btn-pill" onclick="setRadioLanguage('en')" style="font-size: 0.75rem; padding: 0.3rem 0.85rem;">🇬🇧 English</button>
+              </div>
+              <button id="radio-play-btn" class="btn-primary" onclick="toggleRadioBroadcast()" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 1.1rem;">
+                <span id="radio-play-icon">▶</span> <span id="radio-play-text">Play Broadcast</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Soundwave Animation & Live Transcript -->
+          <div style="margin-top: 1rem; padding: 0.85rem; background: rgba(7, 20, 38, 0.75); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); display: flex; align-items: center; gap: 1rem;">
+            <div class="soundwave-box" id="radio-soundwave">
+              <div class="soundwave-bar"></div><div class="soundwave-bar"></div><div class="soundwave-bar"></div><div class="soundwave-bar"></div><div class="soundwave-bar"></div><div class="soundwave-bar"></div><div class="soundwave-bar"></div><div class="soundwave-bar"></div>
+            </div>
+            <div id="radio-transcript" style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.45; font-style: italic; flex: 1;">
+              "ध्यान दें! यह ब्रीद-एक्स और केंद्रीय प्रदूषण नियंत्रण बोर्ड का आधिकारिक स्वच्छ वायु आपातकालीन बुलेटिन है..."
+            </div>
+          </div>
+        </div>
+
+        <!-- Big Hero AQI Gauge Card -->
+        <div class="card aqi-hero-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                <span id="home-station-name">Anand Vihar, Delhi</span>
+                <select id="hero-station-select" class="station-select" onchange="changeNeighborhoodStation(this.value)" title="Switch Neighborhood Monitoring Station" style="background: var(--bg-secondary); color: #fff; border: 1px solid var(--border-accent); border-radius: var(--radius-sm); padding: 0.2rem 0.5rem; font-size: 0.8rem; font-weight: 700; cursor: pointer;">
+                  <!-- Options populated dynamically from availableStations in app.js -->
+                </select>
+                <span id="live-source-pill" style="font-size: 0.72rem; padding: 0.2rem 0.5rem; border-radius: 9999px; background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent); border: 1px solid rgba(57, 213, 255, 0.3); font-weight: 700;">
+                  LIVE FEED
+                </span>
+              </div>
+              <span class="card-subtitle" id="home-provider-tag">Continuous Ambient Air Quality Station • DPCC / CPCB & Open-Meteo In-Situ</span>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+              <!-- Social Health Card Share Button -->
+              <button class="btn-pill" onclick="openShareModal()" title="Share Air Quality Summary Card">
+                📤 Share Card
+              </button>
+              <!-- Text-to-Speech Audio Briefing Button -->
+              <button class="audio-brief-btn" id="audio-brief-btn" onclick="playVoiceBriefing()" title="Play Audio Voice Briefing">
+                <span id="audio-icon">🔊</span> <span id="audio-text">Audio Briefing</span>
+              </button>
+              <button class="btn-pill" onclick="refreshCurrentData()" title="Refresh telemetry">
+                🔄 <span id="refresh-time-ago">Just now</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="aqi-gauge-display">
+            <!-- Animated SVG Circular Radial Gauge -->
+            <div class="svg-gauge-wrapper">
+              <svg class="svg-gauge" viewBox="0 0 170 170">
+                <circle class="gauge-bg-ring" cx="85" cy="85" r="72" />
+                <circle class="gauge-progress-ring" id="hero-progress-ring" cx="85" cy="85" r="72" />
+              </svg>
+              <div class="gauge-center-content">
+                <div class="gauge-val" id="hero-aqi-value">--</div>
+                <div class="gauge-scale-label" id="hero-aqi-scale">IND NAQI</div>
+              </div>
+            </div>
+
+            <!-- Meta information & Category -->
+            <div class="aqi-meta-info">
+              <div class="aqi-category-badge" id="hero-category-badge" style="background: rgba(57, 213, 255, 0.2); color: var(--cyan-accent);">
+                Connecting...
+              </div>
+              <div class="dominant-pollutant-tag">
+                <span>⚠️ Dominant:</span> <strong id="hero-dominant-pollutant">Reading sensor streams...</strong>
+              </div>
+              <p class="card-subtitle" id="hero-health-summary" style="font-size: 0.9rem; line-height: 1.45; color: var(--text-primary);">
+                Loading real-time atmospheric measurements and official health advisories...
+              </p>
+
+              <!-- Micro-atmospheric summary -->
+              <div style="display: flex; gap: 0.85rem; margin-top: 1rem; flex-wrap: wrap;">
+                <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                  🌡️ Temp: <strong id="met-temp" style="color: #fff;">23°C</strong>
+                </div>
+                <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                  💧 Humidity: <strong id="met-humidity" style="color: #fff;">68%</strong>
+                </div>
+                <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                  💨 Wind: <strong id="met-wind" style="color: #fff;">6.2 km/h (NW)</strong>
+                </div>
+                <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                  👁️ Visibility: <strong id="met-visibility" style="color: #fff;">2.8 km (Mild Haze)</strong>
+                </div>
+                <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                  🛰️ Inversion Risk: <strong id="met-inversion" style="color: #F87171;">Elevated</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Berkeley Earth Cigarette Inhaled Equivalence Meter -->
+        <div class="card" style="margin-top: 1.25rem; background: linear-gradient(135deg, rgba(16, 42, 69, 0.95), rgba(7, 20, 38, 0.95)); border: 1px solid var(--border-accent);">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+              <div style="width: 52px; height: 52px; border-radius: 12px; background: rgba(239, 68, 68, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; border: 1px solid rgba(239, 68, 68, 0.3);">
+                🚬
+              </div>
+              <div>
+                <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--cyan-accent); font-weight: 700; letter-spacing: 0.05em;">
+                  BERKELEY EARTH INHALATION EQUIVALENCE
+                </span>
+                <div style="font-size: 1.15rem; font-weight: 800; color: #fff; margin-top: 0.15rem;">
+                  Daily Outdoor Air Inhaled: <span id="hero-cig-count" style="color: #EF4444; font-size: 1.5rem; font-weight: 900;">11.0</span> cigarettes / day
+                </div>
+                <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                  Scientific standard: <strong>1 cigarette ≈ 22 µg/m³ of PM2.5</strong> inhaled over 24 hours. Indoors with True HEPA air filtration reduces this to <strong id="hero-cig-indoor" style="color: #10B981;">1.1 cigs</strong> (filters out <strong id="hero-cig-saved" style="color: var(--cyan-accent);">9.9 cigs/day</strong>).
+                </p>
+              </div>
+            </div>
+            <div id="hero-cig-badge" class="live-badge" style="background: rgba(239, 68, 68, 0.15); color: #EF4444; border-color: rgba(239, 68, 68, 0.3);">
+              High Smoke Load
+            </div>
+          </div>
+        </div>
+
+        <!-- CAQM GRAP Regulatory Compliance & Enforcement Card -->
+        <div class="card" style="margin-top: 1.25rem; border-left: 4px solid #EF4444;" id="grap-regulatory-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <span>🚨 CAQM GRAP Regulatory Compliance Center</span>
+                <span id="grap-stage-pill" style="font-size: 0.75rem; font-weight: 800; padding: 0.2rem 0.65rem; border-radius: 9999px; background: rgba(239, 68, 68, 0.2); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.4);">
+                  Stage III (Severe)
+                </span>
+              </div>
+              <span class="card-subtitle" id="grap-subtitle">Commission for Air Quality Management (NCR & Adjoining Areas)</span>
+            </div>
+            <span id="grap-status-tag" style="font-size: 0.78rem; font-weight: 700; color: #EF4444;">Active Legal Enforcement</span>
+          </div>
+
+          <!-- Active Enforcements List -->
+          <div style="background: rgba(11, 31, 54, 0.6); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.9rem; margin-top: 0.5rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 0.5rem;">
+              ⚖️ Active Statutory Restrictions Under Current Stage:
+            </div>
+            <ul id="grap-restrictions-list" style="list-style: none; padding: 0; margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.6;">
+              <!-- Inserted via app.js -->
+            </ul>
+          </div>
+
+          <!-- Interactive Vehicle Ban Compliance Checker Tool -->
+          <div style="margin-top: 1rem; padding: 0.9rem; background: rgba(7, 20, 38, 0.7); border-radius: var(--radius-md); border: 1px solid var(--border-accent);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.4rem;">
+              <strong style="color: #fff; font-size: 0.85rem;">🚗 Check Vehicle Ban Compliance (Delhi NCR)</strong>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Section 194(1) Motor Vehicles Act</span>
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+              <div style="flex: 1; min-width: 140px;">
+                <label style="font-size: 0.72rem; color: var(--text-muted); display: block; margin-bottom: 0.2rem;">Fuel Type</label>
+                <select id="vcheck-fuel" class="input-field" style="padding: 0.4rem 0.6rem; font-size: 0.82rem;">
+                  <option value="petrol">Petrol</option>
+                  <option value="diesel" selected>Diesel</option>
+                  <option value="cng">CNG</option>
+                  <option value="ev">Electric (EV)</option>
+                </select>
+              </div>
+              <div style="flex: 1; min-width: 140px;">
+                <label style="font-size: 0.72rem; color: var(--text-muted); display: block; margin-bottom: 0.2rem;">Emission Norm</label>
+                <select id="vcheck-norm" class="input-field" style="padding: 0.4rem 0.6rem; font-size: 0.82rem;">
+                  <option value="bs3">BS-III (or older)</option>
+                  <option value="bs4" selected>BS-IV</option>
+                  <option value="bs6">BS-VI</option>
+                </select>
+              </div>
+              <button class="btn-primary" onclick="checkVehicleCompliance()" style="padding: 0.45rem 1rem; font-size: 0.82rem; margin-top: 1rem;">
+                Check Status 🔍
+              </button>
+            </div>
+            <div id="vcheck-result-box" style="margin-top: 0.6rem; padding: 0.6rem; border-radius: var(--radius-sm); font-size: 0.82rem; display: none;"></div>
+          </div>
+        </div>
+
+        <!-- School & Child Safety Protocol -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🏫 School & Youth Outdoor Activity Advisory</div>
+              <span class="card-subtitle">Protection guidelines for children, school principals, and sports coaches</span>
+            </div>
+            <div id="school-status-pill" class="live-badge" style="background: rgba(239, 68, 68, 0.15); color: #EF4444;">
+              Sports Suspended
+            </div>
+          </div>
+          <div class="grid-4" id="school-advisory-grid" style="margin-top: 0.5rem;">
+            <div class="pollutant-card">
+              <div class="pollutant-name">Morning Assembly</div>
+              <div id="school-assembly-val" style="font-weight: 700; color: #fff; font-size: 0.85rem; margin-top: 0.25rem;">Indoor Only</div>
+              <div class="pollutant-status-pill" id="school-assembly-pill" style="background: rgba(239, 68, 68, 0.2); color: #EF4444;">Restricted</div>
+            </div>
+            <div class="pollutant-card">
+              <div class="pollutant-name">Outdoor Sports / P.E.</div>
+              <div id="school-sports-val" style="font-weight: 700; color: #fff; font-size: 0.85rem; margin-top: 0.25rem;">Suspended</div>
+              <div class="pollutant-status-pill" id="school-sports-pill" style="background: rgba(239, 68, 68, 0.2); color: #EF4444;">Prohibited</div>
+            </div>
+            <div class="pollutant-card">
+              <div class="pollutant-name">Classroom Format</div>
+              <div id="school-classes-val" style="font-weight: 700; color: #fff; font-size: 0.85rem; margin-top: 0.25rem;">Physical + N95</div>
+              <div class="pollutant-status-pill" id="school-classes-pill" style="background: rgba(249, 115, 22, 0.2); color: #F97316;">Mask Mandatory</div>
+            </div>
+            <div class="pollutant-card">
+              <div class="pollutant-name">Classroom Windows</div>
+              <div id="school-windows-val" style="font-weight: 700; color: #fff; font-size: 0.85rem; margin-top: 0.25rem;">Keep Sealed</div>
+              <div class="pollutant-status-pill" id="school-windows-pill" style="background: rgba(57, 213, 255, 0.2); color: var(--cyan-accent);">Purifier Active</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Asthma & COPD Bronchial Distress Index -->
+        <div class="card glass-card" style="margin-top: 1.25rem; border: 1px solid rgba(239, 68, 68, 0.35);">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🫁 Asthma & COPD Early Warning Bronchial Distress Index</div>
+              <span class="card-subtitle">Real-time airway hyperreactivity computed from PM2.5, NO₂, temperature inversion ceiling & stagnant wind</span>
+            </div>
+            <div id="bronch-status-badge" class="live-badge" style="background: rgba(239, 68, 68, 0.2); color: #EF4444; font-weight: 800;">
+              Code Red - Severe Distress
+            </div>
+          </div>
+
+          <div style="margin-top: 0.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline;">
+              <span style="font-size: 0.85rem; color: var(--text-secondary);">Cumulative Airway Reactivity Score:</span>
+              <span id="bronch-score-val" style="font-size: 1.5rem; font-weight: 900; color: #EF4444;">89 / 100</span>
+            </div>
+            <div class="bronch-meter-container">
+              <div id="bronch-meter-bar" class="bronch-meter-fill" style="width: 89%; background: linear-gradient(90deg, #10B981 0%, #EAB308 35%, #F97316 60%, #EF4444 85%);"></div>
+            </div>
+          </div>
+
+          <!-- Sub-score grid -->
+          <div class="grid-4" style="margin-top: 0.75rem;">
+            <div class="stat-card" style="padding: 0.6rem;">
+              <div style="font-size: 0.72rem; color: var(--text-secondary);">Particulate Irritation</div>
+              <div id="bronch-particulate-score" style="font-size: 1rem; font-weight: 700; color: #fff; margin-top: 0.15rem;">38 / 40</div>
+            </div>
+            <div class="stat-card" style="padding: 0.6rem;">
+              <div style="font-size: 0.72rem; color: var(--text-secondary);">NO₂ Airway Spasm</div>
+              <div id="bronch-gas-score" style="font-size: 1rem; font-weight: 700; color: #fff; margin-top: 0.15rem;">22 / 25</div>
+            </div>
+            <div class="stat-card" style="padding: 0.6rem;">
+              <div style="font-size: 0.72rem; color: var(--text-secondary);">Cold Inversion Trigger</div>
+              <div id="bronch-thermal-score" style="font-size: 1rem; font-weight: 700; color: #fff; margin-top: 0.15rem;">15 / 20</div>
+            </div>
+            <div class="stat-card" style="padding: 0.6rem;">
+              <div style="font-size: 0.72rem; color: var(--text-secondary);">Aerosol Stagnation</div>
+              <div id="bronch-stagnation-score" style="font-size: 1rem; font-weight: 700; color: #fff; margin-top: 0.15rem;">14 / 15</div>
+            </div>
+          </div>
+
+          <div id="bronch-alert-text" style="margin-top: 0.85rem; padding: 0.75rem; background: rgba(239, 68, 68, 0.1); border-left: 3px solid #EF4444; border-radius: 4px; font-size: 0.82rem; color: #fecaca; line-height: 1.45;">
+            CRITICAL: Severe airway hyperreactivity imminent. High probability of acute bronchospasm, wheezing, and nocturnal asthma exacerbation.
+          </div>
+
+          <div style="margin-top: 0.75rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: var(--cyan-accent); margin-bottom: 0.35rem;">Clinical Action Directives:</div>
+            <ul id="bronch-actions-list" style="margin: 0; padding-left: 1.25rem; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.5;">
+              <li>Keep short-acting beta-agonist (rescue inhaler) immediately within reach.</li>
+              <li>Check Peak Expiratory Flow Rate (PEFR); administer prescribed bronchodilator if &lt; 70%.</li>
+              <li>Strictly avoid morning transit between 5:00 AM - 9:30 AM during cold inversion ceiling.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Optimal Outdoor Activity Window Planner ("When to Step Out") -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">⏰ Optimal Outdoor Window Planner</div>
+              <span class="card-subtitle">Identifies safest time of day based on atmospheric boundary layer mixing</span>
+            </div>
+            <div id="best-window-badge" class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.3);">
+              Best Window: 1:30 PM – 4:30 PM
+            </div>
+          </div>
+
+          <!-- 24-Hour Scrubber Bar -->
+          <div style="margin: 0.5rem 0 1rem 0;">
+            <div id="activity-windows-timeline" style="display: flex; gap: 3px; height: 32px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-secondary);">
+              <!-- 24 hourly segments injected via app.js -->
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
+              <span>00:00 (Night Inversion)</span>
+              <span>08:00 (Morning Peak)</span>
+              <span>14:00 (Solar Dispersion)</span>
+              <span>20:00 (Night Plume)</span>
+              <span>23:00</span>
+            </div>
+          </div>
+
+          <!-- Scrubber Detail Display Box -->
+          <div id="window-detail-box" style="background: rgba(11, 31, 54, 0.6); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <div>
+              <span id="window-time-label" style="font-weight: 800; color: #fff; font-size: 1rem;">14:00 (2:00 PM)</span>
+              <span id="window-suitability-tag" style="margin-left: 0.5rem; font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 9999px; background: rgba(16, 185, 129, 0.2); color: #10B981;">
+                Optimal / Best Window
+              </span>
+              <p id="window-desc" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem;">
+                Solar thermal convection raises boundary mixing layer to 1450m. Ground-level particulate dilution is maximized. Safest window for outdoor errands.
+              </p>
+            </div>
+            <div style="text-align: right;">
+              <span style="font-size: 0.7rem; color: var(--text-muted); display: block;">PROJECTED AQI</span>
+              <strong id="window-aqi" style="font-size: 1.4rem; color: #EAB308;">168</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Demographic Sensitivity Persona Simulator -->
+        <div class="card" style="margin-top: 1.25rem; padding: 1.15rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div>
+              <span style="font-size: 0.82rem; font-weight: 700; color: var(--cyan-accent); text-transform: uppercase;">
+                🎯 Interactive Health Vulnerability Simulator
+              </span>
+              <p style="font-size: 0.78rem; color: var(--text-secondary);">Select your personal profile to recalibrate safe outdoor exposure thresholds in real time</p>
+            </div>
+            <div id="safe-window-pill" style="font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: 9999px; background: rgba(239, 68, 68, 0.2); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.3);">
+              Safe Outdoor Cardio: 0 mins
+            </div>
+          </div>
+
+          <div class="persona-pills-bar">
+            <button class="persona-pill active" data-persona="general" onclick="selectPersona('general')">
+              👤 General Public
+            </button>
+            <button class="persona-pill" data-persona="athlete" onclick="selectPersona('athlete')">
+              🏃 Athlete / Runner
+            </button>
+            <button class="persona-pill" data-persona="asthma" onclick="selectPersona('asthma')">
+              🫁 Asthma / Respiratory
+            </button>
+            <button class="persona-pill" data-persona="child" onclick="selectPersona('child')">
+              👶 Child / Infant
+            </button>
+            <button class="persona-pill" data-persona="senior" onclick="selectPersona('senior')">
+              👵 Senior Citizen (65+)
+            </button>
+            <button class="persona-pill" data-persona="commuter" onclick="selectPersona('commuter')">
+              💼 Daily Commuter
+            </button>
+          </div>
+        </div>
+
+        <!-- Pollutant Breakdown Grid (6 Pollutants) -->
+        <div style="margin: 1.5rem 0 0.75rem 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">
+              🔬 Real-Time Pollutant Concentrations
+            </h3>
+            <span style="font-size: 0.75rem; color: var(--text-muted);">Click any card to highlight on trend graph</span>
+          </div>
+          <div class="grid-6" id="pollutant-cards-grid">
+            <!-- Dynamic Pollutant Cards inserted via app.js -->
+          </div>
+        </div>
+
+        <!-- Scientific Source Apportionment Breakdown Card -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🔬 Urban Emission Source Apportionment</div>
+              <span class="card-subtitle" id="source-apportionment-subtitle">IIT Kanpur & SAFAR Source Apportionment Study</span>
+            </div>
+            <span style="font-size: 0.75rem; color: var(--cyan-accent); font-weight: 700;">Sector Breakdown</span>
+          </div>
+
+          <div id="source-apportionment-container">
+            <!-- Sector progress bars dynamically inserted via app.js -->
+          </div>
+        </div>
+
+        <!-- Two Column Section: Health Guidance & Hourly Trend Chart -->
+        <div class="grid-2" style="margin-top: 1.25rem;">
+          
+          <!-- Personalized Public Health Guidance -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🛡️ Actionable Health Advisories</div>
+              <span class="card-subtitle" id="health-standard-label">CPCB & WHO Standards</span>
+            </div>
+
+            <div class="health-rec-list" id="health-advisories-list">
+              <div class="health-rec-item">
+                <div class="health-icon-box">🏃</div>
+                <div>
+                  <div class="health-rec-title" id="rec-exercise-title">Outdoor Exercise & Running</div>
+                  <div class="health-rec-desc" id="rec-exercise-desc">
+                    Avoid strenuous outdoor aerobic activities. Switch to indoor workouts with HEPA air filtration.
+                  </div>
+                </div>
+              </div>
+
+              <div class="health-rec-item">
+                <div class="health-icon-box">😷</div>
+                <div>
+                  <div class="health-rec-title" id="rec-mask-title">Respiratory Protection</div>
+                  <div class="health-rec-desc" id="rec-mask-desc">
+                    Certified N95 / FFP2 respirators strongly advised for all outdoor transit. Standard cloth masks do not filter PM2.5.
+                  </div>
+                </div>
+              </div>
+
+              <div class="health-rec-item">
+                <div class="health-icon-box">👶</div>
+                <div>
+                  <div class="health-rec-title" id="rec-sensitive-title">Children, Elderly & Asthmatics</div>
+                  <div class="health-rec-desc" id="rec-sensitive-desc">
+                    Remain indoors with sealed windows during early morning and evening inversion hours. Keep rescue inhalers at hand.
+                  </div>
+                </div>
+              </div>
+
+              <div class="health-rec-item">
+                <div class="health-icon-box">🏠</div>
+                <div>
+                  <div class="health-rec-title" id="rec-indoor-title">Indoor Air Quality</div>
+                  <div class="health-rec-desc" id="rec-indoor-desc">
+                    Operate True HEPA purifiers. Avoid burning incense, mosquito coils, or unvented indoor biomass.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 24-Hour Historical Trend & Diurnal Cycle -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📈 24-Hour Observed AQI Trend</div>
+              <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                <button class="btn-pill active" id="metric-btn-aqi" onclick="switchChartMetric('aqi')" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;">AQI</button>
+                <button class="btn-pill" id="metric-btn-pm25" onclick="switchChartMetric('pm25')" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;">PM2.5</button>
+                <button class="btn-pill" id="metric-btn-pm10" onclick="switchChartMetric('pm10')" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;">PM10</button>
+                <button class="btn-pill" onclick="downloadCSVExport()" title="Export 24-Hour Time-Series CSV for Pandas / Excel" style="padding: 0.2rem 0.5rem; font-size: 0.72rem; color: var(--cyan-accent); border-color: rgba(57, 213, 255, 0.4);">
+                  📥 CSV
+                </button>
+                <button class="btn-pill" onclick="downloadJSONExport()" title="Export Station Telemetry JSON" style="padding: 0.2rem 0.5rem; font-size: 0.72rem; color: #10B981; border-color: rgba(16, 185, 129, 0.4);">
+                  📥 JSON
+                </button>
+              </div>
+            </div>
+            <div style="height: 280px; position: relative;">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 72-Hour Diurnal Forecast Projections -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🔮 72-Hour Predictive Air Quality Forecast</div>
+              <span class="card-subtitle" id="forecast-model-subtitle">Real-Time Open-Meteo & Meteorological Gradient Ensemble</span>
+            </div>
+            <div class="live-badge" style="background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent); border-color: rgba(57, 213, 255, 0.3);">
+              Diurnal Inversion Modeled
+            </div>
+          </div>
+
+          <div class="grid-3" id="forecast-cards-container" style="margin-top: 0.5rem;">
+            <!-- Forecast daily cards inserted via app.js -->
+          </div>
+        </div>
+
+        <!-- Inter-City National AQI Live Benchmark -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🇮🇳 National Metropolitan Air Quality Benchmark</div>
+              <span class="card-subtitle">Real-time side-by-side comparison across Indian metropolitan clusters</span>
+            </div>
+            <button class="btn-pill" onclick="loadCityComparison()" title="Refresh national telemetry">
+              🔄 Refresh Comparison
+            </button>
+          </div>
+          <div id="city-comparison-container" style="margin-top: 0.75rem;">
+            <!-- Comparative Bars injected via app.js -->
+          </div>
+        </div>
+
+        <!-- WHO Safety Limit Exceedance Polar Breakdown -->
+        <div class="card" style="margin-top: 1.25rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🌐 WHO Air Quality Guidelines Exceedance</div>
+              <span class="card-subtitle">Multiples of World Health Organization safe 24-hour baseline limits</span>
+            </div>
+            <span style="font-size: 0.75rem; color: var(--cyan-accent); font-weight: 700;">WHO 2021 Reference</span>
+          </div>
+          <div class="grid-6" id="who-exceedance-grid" style="margin-top: 0.5rem;">
+            <!-- Dynamically populated via app.js -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 2: EXPLORE (INTERACTIVE MAP)           -->
+      <!-- ========================================== -->
+      <section id="tab-explore" class="tab-panel">
+        <div class="card" style="padding: 1rem;">
+          <div class="map-controls-bar">
+            <div>
+              <h2 style="font-size: 1.25rem; font-weight: 800; color: #fff;">Interactive Pollution & Station Map</h2>
+              <p class="card-subtitle">Real-time telemetry across Indian CAAQMS stations and open data networks</p>
+            </div>
+
+            <!-- Quick City Jumper Buttons -->
+            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+              <button class="btn-pill active" onclick="centerMapCity('Delhi')">Delhi NCR</button>
+              <button class="btn-pill" onclick="centerMapCity('Mumbai')">Mumbai</button>
+              <button class="btn-pill" onclick="centerMapCity('Bengaluru')">Bengaluru</button>
+              <button class="btn-pill" onclick="centerMapCity('Kolkata')">Kolkata</button>
+              <button class="btn-pill" onclick="centerMapCity('Chennai')">Chennai</button>
+              <button class="btn-pill" onclick="centerMapCity('Hyderabad')">Hyderabad</button>
+              <button class="btn-pill" onclick="centerMapCity('Pune')">Pune</button>
+            </div>
+          </div>
+
+          <!-- Map Layer Filter Toggles -->
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
+            <button class="btn-pill active" id="layer-btn-stations" onclick="toggleMapLayer('stations')">
+              📍 Stations
+            </button>
+            <button class="btn-pill" id="layer-btn-sanctuaries" onclick="toggleMapLayer('sanctuaries')">
+              🌳 Clean Sanctuaries
+            </button>
+            <button class="btn-pill" id="layer-btn-hotspots" onclick="toggleMapLayer('hotspots')">
+              🛰️ Thermal Fire Hotspots
+            </button>
+            <button class="btn-pill" id="layer-btn-wind" onclick="toggleMapLayer('wind')">
+              💨 Wind Flow Streamlines
+            </button>
+          </div>
+
+          <!-- The Leaflet Map Container -->
+          <div id="pollution-map"></div>
+
+          <!-- Station Inspector Drawer (appears when station is clicked) -->
+          <div id="station-inspector-drawer" style="display: none; margin-top: 1rem; background: var(--bg-secondary); border: 1px solid var(--cyan-accent); border-radius: var(--radius-md); padding: 1rem; animation: fadeIn 0.3s ease;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <h4 id="drawer-station-name" style="color: #fff; font-size: 1.1rem; font-weight: 800;">Anand Vihar, Delhi</h4>
+              <button class="btn-pill" onclick="document.getElementById('station-inspector-drawer').style.display='none'">✕ Close</button>
+            </div>
+            <div style="display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap;">
+              <div>
+                <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">COMPOSITE AQI</span>
+                <span id="drawer-station-aqi" style="font-size: 2.2rem; font-weight: 900; color: #EF4444;">368</span>
+                <span id="drawer-station-cat" style="font-size: 0.8rem; font-weight: 700; margin-left: 0.4rem; text-transform: uppercase;">Very Poor</span>
+              </div>
+              <div style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;">
+                <strong>PM2.5:</strong> <span id="drawer-pm25">242.5 µg/m³</span> | <strong>PM10:</strong> <span id="drawer-pm10">380.2 µg/m³</span><br>
+                <strong>Provider:</strong> <span id="drawer-provider">DPCC / CPCB Verified</span>
+              </div>
+              <button class="btn-primary" onclick="setAsDashboardStation()" style="margin-left: auto; padding: 0.5rem 1rem; font-size: 0.85rem;">
+                📌 Set as Active Dashboard Station
+              </button>
+            </div>
+          </div>
+
+          <!-- Clean Sanctuaries List Mini-Grid -->
+          <div style="margin-top: 1.5rem;">
+            <div class="card-header">
+              <div class="card-title">🌳 Verified Urban Clean Air Sanctuaries</div>
+              <span class="card-subtitle">Natural Tree Canopies & Filtered Public Transit Hubs</span>
+            </div>
+            <div class="grid-3" id="sanctuaries-grid">
+              <!-- Dynamically populated via app.js -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+      <!-- TAB 3: CLEAN ROUTES (ROUTE COMPARISON)     -->
+      <!-- ========================================== -->
+      <section id="tab-routes" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🧭 Pollution-Aware Route Intelligence</div>
+              <span class="card-subtitle">Interactive path analysis comparing particulate exposure across transit corridors</span>
+            </div>
+            <div class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981; border-color: rgba(16, 185, 129, 0.3);">
+              Exposure E = Σ (C_i × Δt_i)
+            </div>
+          </div>
+
+          <!-- Route Planner Controls -->
+          <div class="route-input-group">
+            <div class="grid-2">
+              <div>
+                <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">📍 Starting Point</label>
+                <input type="text" id="route-origin" class="input-field" value="Connaught Place, Central Delhi">
+              </div>
+              <div>
+                <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">🎯 Destination</label>
+                <input type="text" id="route-destination" class="input-field" value="Cyber City, DLF Phase 2, Gurugram">
+              </div>
+            </div>
+
+            <!-- Mode Selector -->
+            <div>
+              <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">🚶 Travel Mode</label>
+              <div class="mode-selector">
+                <button class="mode-btn active" data-mode="driving" onclick="setRouteMode('driving')">🚗 Driving</button>
+                <button class="mode-btn" data-mode="cycling" onclick="setRouteMode('cycling')">🚴 Cycling</button>
+                <button class="mode-btn" data-mode="walking" onclick="setRouteMode('walking')">🚶 Walking</button>
+              </div>
+            </div>
+
+            <!-- Action Button -->
+            <button class="btn-primary" onclick="calculateRoutes()" style="margin-top: 0.5rem;">
+              ⚡ Compare Clean Air Routes
+            </button>
+          </div>
+
+          <!-- Interactive Route Map Container -->
+          <div id="route-comparison-map"></div>
+
+          <!-- Route Results Container -->
+          <div id="route-results-container" style="margin-top: 1.5rem;">
+            <!-- Dynamically populated via app.js -->
+          </div>
+        </div>
+
+        <!-- Emergency Oxygen Bank & Clean Air Public Shelter Locator -->
+        <div class="card glass-card" style="margin-top: 1.5rem; border: 1px solid rgba(16, 185, 129, 0.35);">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🚨 Emergency Oxygen Concentrator & Clean Air Shelter Locator</div>
+              <span class="card-subtitle">Verified 24x7 Pediatric ICU pulmonology units, medical oxygen banks, and municipal filtered clean air refuges</span>
+            </div>
+            <div class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">
+              Emergency Life-Support Grid
+            </div>
+          </div>
+
+          <!-- Filter Pills -->
+          <div style="display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap;">
+            <button class="preset-chip-btn active" onclick="filterEmergencyShelters('all', this)">🏥 All Verified Centers</button>
+            <button class="preset-chip-btn" onclick="filterEmergencyShelters('pediatric_icu', this)">🫁 24x7 Pediatric ICU (Beds Active)</button>
+            <button class="preset-chip-btn" onclick="filterEmergencyShelters('oxygen_bank', this)">💨 Medical Oxygen Banks (Rental/Free)</button>
+            <button class="preset-chip-btn" onclick="filterEmergencyShelters('clean_shelter', this)">🏛️ Filtered Clean Air Shelters (Public)</button>
+          </div>
+
+          <!-- Facilities Cards Container -->
+          <div id="emergency-facilities-list" style="margin-top: 1rem;">
+            <!-- Rendered dynamically via app.js -->
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+      <!-- TAB 4: IAQ & SMART PURIFIER CALCULATOR     -->
+      <!-- ========================================== -->
+      <section id="tab-iaq" class="tab-panel">
+        <div class="grid-2">
+          
+          <!-- Interactive CADR Purifier Sizing Calculator -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">🏠 Smart HEPA Purifier CADR Calculator</div>
+                <span class="card-subtitle">Calculate optimal air changes per hour (ACH) & room cleaning time</span>
+              </div>
+              <div class="live-badge" style="background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent);">
+                CADR Sizing Tool
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 1rem;">
+              <div>
+                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.35rem;">
+                  Room Floor Area: <strong id="iaq-area-val" style="color: #fff;">180 sq. ft.</strong>
+                </label>
+                <input type="range" id="iaq-area" min="80" max="600" value="180" step="10" style="width: 100%;" oninput="calculateIAQ()">
+              </div>
+
+              <div>
+                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.35rem;">
+                  Ceiling Height: <strong id="iaq-height-val" style="color: #fff;">10 ft</strong>
+                </label>
+                <input type="range" id="iaq-height" min="8" max="14" value="10" step="1" style="width: 100%;" oninput="calculateIAQ()">
+              </div>
+
+              <div>
+                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.35rem;">
+                  Air Purifier CADR Rating: <strong id="iaq-cadr-val" style="color: #fff;">280 m³/hr</strong>
+                </label>
+                <input type="range" id="iaq-cadr" min="120" max="650" value="280" step="20" style="width: 100%;" oninput="calculateIAQ()">
+              </div>
+
+              <!-- Computed IAQ Metrics -->
+              <div style="background: rgba(11, 31, 54, 0.8); border: 1px solid var(--border-accent); border-radius: var(--radius-md); padding: 1rem; margin-top: 0.5rem;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem;">
+                  <div>
+                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">AIR CHANGES / HR (ACH)</span>
+                    <strong id="calc-ach" style="font-size: 1.5rem; color: #10B981;">5.5 ACH</strong>
+                    <span style="font-size: 0.7rem; color: #10B981; display: block;">✓ Excellent (Recommended 4-6)</span>
+                  </div>
+                  <div style="text-align: right;">
+                    <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">CLEANING TIME (TO < 15 µg/m³)</span>
+                    <strong id="calc-time" style="font-size: 1.5rem; color: var(--cyan-accent);">32 mins</strong>
+                    <span style="font-size: 0.7rem; color: var(--text-muted); display: block;">From 220 µg/m³ ambient</span>
+                  </div>
+                </div>
+
+                <div style="font-size: 0.8rem; color: var(--text-secondary); border-top: 1px solid var(--border-subtle); padding-top: 0.5rem;">
+                  ⚡ Estimated Daily Power: <strong>~0.75 kWh (~₹6.50/day)</strong> running 12 hours on Auto.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- NASA Clean Air Botanical Recommender -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">🌿 NASA Clean Air Botanical Filter</div>
+                <span class="card-subtitle">Natural VOC & Benzene Phytoremediation</span>
+              </div>
+              <span style="font-size: 0.75rem; color: #10B981; font-weight: 700;">NASA Clean Air Study</span>
+            </div>
+
+            <div class="health-rec-list">
+              <div class="health-rec-item">
+                <div class="health-icon-box" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">🪴</div>
+                <div>
+                  <div class="health-rec-title">Snake Plant (Sansevieria Trifasciata)</div>
+                  <div class="health-rec-desc">
+                    Releases nocturnal oxygen and absorbs airborne formaldehyde & benzene. Recommended: <strong>2 plants per bedroom</strong>.
+                  </div>
+                </div>
+              </div>
+
+              <div class="health-rec-item">
+                <div class="health-icon-box" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">🌴</div>
+                <div>
+                  <div class="health-rec-title">Areca Palm (Dypsis Lutescens)</div>
+                  <div class="health-rec-desc">
+                    Natural indoor bio-humidifier and particulate precipitator. Highly effective in living rooms. Recommended: <strong>4 shoulder-height plants</strong>.
+                  </div>
+                </div>
+              </div>
+
+              <div class="health-rec-item">
+                <div class="health-icon-box" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">🌱</div>
+                <div>
+                  <div class="health-rec-title">Money Plant (Epipremnum Aureum)</div>
+                  <div class="health-rec-desc">
+                    Captures volatile organic chemicals and synthetic carpet emissions. Low-light tolerant.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Home Assistant Smart Purifier Automation Generator -->
+          <div class="card glass-card" style="margin-top: 1.5rem;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">🔌 Home Assistant & Smart Purifier Automation Generator</div>
+                <span class="card-subtitle">Generate copy-ready automations.yaml and Apple Shortcuts triggered by live ambient AQI thresholds</span>
+              </div>
+              <div class="live-badge" style="background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent);">
+                IoT Clean Air Guardian
+              </div>
+            </div>
+
+            <div class="grid-3" style="margin-top: 1rem;">
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Outdoor AQI Trigger Threshold</label>
+                <select id="hass-threshold-select" class="input-field" style="margin-top: 0.25rem;" onchange="generateHassConfig()">
+                  <option value="150">Moderate Peak (> 150 AQI)</option>
+                  <option value="200" selected>Poor / Unhealthy (> 200 AQI)</option>
+                  <option value="250">Very Poor (> 250 AQI)</option>
+                  <option value="300">Severe / Emergency (> 300 AQI)</option>
+                </select>
+              </div>
+
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Room Air Volume (m³)</label>
+                <input type="number" id="hass-room-volume" class="input-field" value="45" min="15" max="300" style="margin-top: 0.25rem;" onchange="generateHassConfig()">
+              </div>
+
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Recommended CADR Rating</label>
+                <div id="hass-cadr-rec" style="font-size: 1.25rem; font-weight: 800; color: #10B981; margin-top: 0.45rem;">
+                  225 m³/h (5 Air Changes/hr)
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top: 1rem; position: relative;">
+              <div class="code-viewer-container">
+                <button class="btn-copy-float" onclick="copyHassYaml()">📋 Copy YAML</button>
+                <pre id="hass-yaml-code" style="margin: 0; white-space: pre-wrap;"></pre>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
+              <button class="btn-pill" onclick="openAppleShortcuts()" style="padding: 0.5rem 1rem;">
+                📲 Trigger via Apple Shortcuts
+              </button>
+              <button class="btn-pill" onclick="copyWebhookPayload()" style="padding: 0.5rem 1rem;">
+                🔗 Copy REST Webhook JSON (Tuya / Mi-Home)
+              </button>
+            </div>
+          </div>
+
+          <!-- Printable Venue Clean-Air "Breathe-Tag" QR Badge Generator -->
+          <div class="card glass-card" style="margin-top: 1.5rem;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">🏷️ Printable Clean Air "Breathe-Tag" QR Certificate</div>
+                <span class="card-subtitle">Generate scannable door badges for schools, nurseries, cafes & gyms verifying live indoor particulate protection</span>
+              </div>
+              <div class="live-badge" style="background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent);">
+                Venue Clean Air Trust Stamp
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top: 1rem;">
+              <div>
+                <div class="grid-2">
+                  <div>
+                    <label style="font-size: 0.78rem; color: var(--text-secondary);">Establishment / School Name</label>
+                    <input type="text" id="breathe-tag-venue" class="input-field" value="Greenwood Early Learning Academy" style="margin-top: 0.25rem;" oninput="updateBreatheTagPreview()">
+                  </div>
+                  <div>
+                    <label style="font-size: 0.78rem; color: var(--text-secondary);">Building Filtration Standard</label>
+                    <select id="breathe-tag-filter" class="input-field" style="margin-top: 0.25rem;" onchange="updateBreatheTagPreview()">
+                      <option value="H13 True HEPA + Carbon VOC" selected>H13 True HEPA + Carbon VOC (Medical Grade)</option>
+                      <option value="MERV-14 Commercial HVAC">MERV-14 Central Air HVAC Filtration</option>
+                      <option value="Dual HEPA Air Purifier Bank">Dual High-CADR Freestanding Units</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style="font-size: 0.78rem; color: var(--text-secondary);">Indoor PM2.5 (µg/m³)</label>
+                    <input type="number" id="breathe-tag-indoor" class="input-field" value="12" min="1" max="100" style="margin-top: 0.25rem;" oninput="updateBreatheTagPreview()">
+                  </div>
+                  <div>
+                    <label style="font-size: 0.78rem; color: var(--text-secondary);">Outdoor Ambient PM2.5 (µg/m³)</label>
+                    <input type="number" id="breathe-tag-outdoor" class="input-field" value="240" min="50" max="600" style="margin-top: 0.25rem;" oninput="updateBreatheTagPreview()">
+                  </div>
+                </div>
+
+                <div style="margin-top: 1rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                  <button class="btn-primary" onclick="printBreatheTag()">🖨️ Print Certificate Badge</button>
+                  <button class="btn-pill" onclick="downloadBreatheTag()">📥 Download Digital Badge</button>
+                </div>
+              </div>
+
+              <!-- Live Printable Badge Preview -->
+              <div id="breathe-tag-preview-card" class="breathe-tag-cert">
+                <div style="font-size: 0.75rem; font-weight: 800; letter-spacing: 1.5px; color: #247BFD; text-transform: uppercase;">
+                  BREATHE-X VERIFIED CLEAN AIR ZONE
+                </div>
+                <h2 id="tag-cert-venue" style="font-size: 1.25rem; margin: 0.4rem 0; color: #071426;">Greenwood Early Learning Academy</h2>
+                
+                <div style="display: flex; justify-content: center; align-items: center; gap: 0.75rem; margin: 0.75rem 0;">
+                  <div style="padding: 0.5rem 0.85rem; background: #e6fffa; border-radius: 8px; border: 1px solid #10B981;">
+                    <div style="font-size: 0.65rem; color: #065f46; font-weight: 700;">INDOOR AIR QUALITY</div>
+                    <div id="tag-cert-indoor" style="font-size: 1.6rem; font-weight: 900; color: #047857;">12 µg/m³</div>
+                    <div style="font-size: 0.6rem; color: #065f46; font-weight: 700;">WHO SAFE STANDARD</div>
+                  </div>
+                  <div style="font-size: 1.3rem; color: #10B981; font-weight: 900;">➔</div>
+                  <div style="padding: 0.5rem 0.85rem; background: #fef2f2; border-radius: 8px; border: 1px solid #EF4444;">
+                    <div style="font-size: 0.65rem; color: #991b1b; font-weight: 700;">OUTDOOR AIR</div>
+                    <div id="tag-cert-outdoor" style="font-size: 1.6rem; font-weight: 900; color: #b91c1c;">240 µg/m³</div>
+                    <div style="font-size: 0.6rem; color: #991b1b; font-weight: 700;">SEVERE SMOG</div>
+                  </div>
+                </div>
+
+                <div id="tag-cert-reduction" style="display: inline-block; padding: 0.35rem 1rem; border-radius: 9999px; background: #10B981; color: #fff; font-weight: 800; font-size: 0.85rem; margin-bottom: 0.75rem;">
+                  🛡️ 95.0% Particulate Reduction Inside
+                </div>
+
+                <!-- High-Contrast SVG QR Code -->
+                <div style="margin: 0.5rem auto; width: 100px; height: 100px; background: #fff; padding: 6px; border: 2px solid #071426; border-radius: 8px;">
+                  <svg viewBox="0 0 100 100" style="width: 100%; height: 100%;">
+                    <rect x="0" y="0" width="30" height="30" fill="#071426"/>
+                    <rect x="5" y="5" width="20" height="20" fill="#fff"/>
+                    <rect x="10" y="10" width="10" height="10" fill="#071426"/>
+                    <rect x="70" y="0" width="30" height="30" fill="#071426"/>
+                    <rect x="75" y="5" width="20" height="20" fill="#fff"/>
+                    <rect x="80" y="10" width="10" height="10" fill="#071426"/>
+                    <rect x="0" y="70" width="30" height="30" fill="#071426"/>
+                    <rect x="5" y="75" width="20" height="20" fill="#fff"/>
+                    <rect x="10" y="80" width="10" height="10" fill="#071426"/>
+                    <rect x="36" y="36" width="28" height="28" fill="#247BFD"/>
+                    <circle cx="50" cy="50" r="8" fill="#fff"/>
+                    <rect x="40" y="8" width="6" height="16" fill="#071426"/>
+                    <rect x="52" y="12" width="6" height="20" fill="#071426"/>
+                    <rect x="8" y="44" width="20" height="6" fill="#071426"/>
+                    <rect x="16" y="56" width="16" height="6" fill="#071426"/>
+                    <rect x="72" y="42" width="8" height="8" fill="#071426"/>
+                    <rect x="84" y="54" width="10" height="12" fill="#071426"/>
+                    <rect x="42" y="74" width="16" height="8" fill="#071426"/>
+                    <rect x="68" y="76" width="14" height="14" fill="#071426"/>
+                  </svg>
+                </div>
+
+                <div style="font-size: 0.65rem; color: #64748b; font-weight: 600;">
+                  SCAN WITH SMARTPHONE CAMERA TO VERIFY LIVE TELEMETRY
+                </div>
+                <div id="tag-cert-filter-label" style="font-size: 0.72rem; color: #071426; font-weight: 700; margin-top: 0.25rem;">
+                  Filtration: H13 True HEPA + Carbon VOC
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 5: DOSE TRACKER (CUMULATIVE EXPOSURE)  -->
+      <!-- ========================================== -->
+      <section id="tab-exposure" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🫁 Personalized Cumulative Inhaled Dose Tracker</div>
+              <span class="card-subtitle">Calculate daily inhaled particulate mass based on routine transit & indoor air quality</span>
+            </div>
+            <div class="live-badge" style="background: rgba(249, 115, 22, 0.15); color: #F97316;">
+              Dose = Σ (C_i × V_i × Δt_i × Filter)
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 1rem;">
+            <!-- Inputs -->
+            <div style="display: flex; flex-direction: column; gap: 0.9rem;">
+              <div>
+                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.35rem;">
+                  Outdoor Walking / Cycling Commute: <strong id="dose-outdoor-val" style="color: #fff;">30 mins</strong>
+                </label>
+                <input type="range" id="dose-outdoor" min="0" max="180" value="30" step="5" style="width: 100%;" oninput="calculateDose()">
+              </div>
+
+              <div>
+                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.35rem;">
+                  In-Traffic Vehicle Transit: <strong id="dose-traffic-val" style="color: #fff;">60 mins</strong>
+                </label>
+                <input type="range" id="dose-traffic" min="0" max="240" value="60" step="10" style="width: 100%;" oninput="calculateDose()">
+              </div>
+
+              <div>
+                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.35rem;">
+                  Respiratory Mask Worn Outdoors:
+                </label>
+                <select id="dose-mask" class="input-field" onchange="calculateDose()">
+                  <option value="none">No Mask (0% PM2.5 filtration)</option>
+                  <option value="cloth">Cloth / Surgical Mask (15% filtration)</option>
+                  <option value="n95" selected>Certified N95 / FFP2 Respirator (95% filtration)</option>
+                </select>
+              </div>
+
+              <div>
+                <label style="font-size: 0.85rem; color: var(--text-secondary); display: block; margin-bottom: 0.35rem;">
+                  Indoor Home Air Purifier:
+                </label>
+                <select id="dose-purifier" class="input-field" onchange="calculateDose()">
+                  <option value="true" selected>Active True HEPA Purifier (80% indoor reduction)</option>
+                  <option value="false">No Air Purifier (Ambient leakage indoors)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Output Visualizer Card -->
+            <div style="background: rgba(11, 31, 54, 0.8); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-around;">
+              <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">ESTIMATED DAILY PARTICULATE DOSE</span>
+                <div style="display: flex; align-items: baseline; gap: 0.5rem; margin: 0.25rem 0;">
+                  <strong id="dose-mass-result" style="font-size: 2.8rem; font-weight: 900; color: #10B981;">94 µg</strong>
+                  <span style="font-size: 0.85rem; color: var(--text-secondary);">inhaled particulate mass</span>
+                </div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">
+                  WHO Safe Baseline Reference: <strong>~45 µg / day</strong>
+                </div>
+              </div>
+
+              <div style="margin: 1rem 0; padding: 0.85rem; background: rgba(7, 20, 38, 0.7); border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 0.85rem; color: #fff;">🚬 Cigarette Smoking Equivalent:</span>
+                  <strong id="dose-cig-equiv" style="font-size: 1.1rem; color: #EAB308;">~0.8 cigarettes / day</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
+                  <span style="font-size: 0.85rem; color: #fff;">🛡️ Protective Interventions Saved:</span>
+                  <strong id="dose-saved-percent" style="font-size: 1.1rem; color: #10B981;">72% particulate reduction</strong>
+                </div>
+              </div>
+
+              <p style="font-size: 0.78rem; color: var(--text-secondary); line-height: 1.4;">
+                💡 <em>Wearing your N95 respirator during your 90-minute commute and using an indoor purifier prevented over 280 µg of toxic fine combustion particulates from entering your bloodstream today.</em>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wearable Heart-Rate & Minute Ventilation (V_E) Exposure Multiplier -->
+        <div class="card glass-card" style="margin-top: 1.5rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">⌚ Wearable Minute Ventilation (V_E) Cardio Multiplier</div>
+              <span class="card-subtitle">Connects heart rate & aerobic minute ventilation to quantify deep alveolar particulate deposition during workouts</span>
+            </div>
+            <div id="wear-risk-badge" class="live-badge" style="background: rgba(239, 68, 68, 0.2); color: #EF4444; font-weight: 800;">
+              Extreme Cellular Toxicity Hazard
+            </div>
+          </div>
+
+          <!-- Heart Rate Scrubber -->
+          <div style="margin-top: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline;">
+              <span style="font-size: 0.85rem; color: var(--text-secondary);">Simulated Cardio Heart Rate:</span>
+              <span style="font-size: 1.6rem; font-weight: 900; color: #fff;">
+                <span id="wear-hr-val" style="color: var(--cyan-accent);">165</span> BPM
+              </span>
+            </div>
+            <input type="range" id="wear-hr-slider" class="cardio-scrubber-slider" min="60" max="185" value="165" oninput="updateWearableSimulation()">
+            <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted);">
+              <span>60 BPM (Resting)</span>
+              <span>100 BPM (Brisk Walk)</span>
+              <span>140 BPM (Tempo Run)</span>
+              <span>180 BPM (HIIT Peak)</span>
+            </div>
+          </div>
+
+          <!-- Activity & Duration Selector -->
+          <div class="grid-3" style="margin-top: 1rem;">
+            <div>
+              <label style="font-size: 0.78rem; color: var(--text-secondary);">Cardio Workout Mode</label>
+              <select id="wear-activity-select" class="input-field" style="margin-top: 0.25rem;" onchange="updateWearableSimulation()">
+                <option value="running" selected>Outdoor Running / Jogging</option>
+                <option value="cycling">Road Cycling</option>
+                <option value="walking">Brisk Walking</option>
+                <option value="hiit">HIIT Sprint Interval</option>
+                <option value="resting">Sedentary Outdoor Rest</option>
+              </select>
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: var(--text-secondary);">Session Duration</label>
+              <select id="wear-duration-select" class="input-field" style="margin-top: 0.25rem;" onchange="updateWearableSimulation()">
+                <option value="20">20 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="45" selected>45 minutes</option>
+                <option value="60">60 minutes</option>
+                <option value="90">90 minutes</option>
+              </select>
+            </div>
+
+            <div>
+              <label style="font-size: 0.78rem; color: var(--text-secondary);">Airway Inhalation State</label>
+              <div id="wear-oral-bypass" style="font-size: 0.95rem; font-weight: 800; color: #EF4444; margin-top: 0.45rem;">
+                ⚠️ Oral Breathing (Nasal Cilia Bypassed)
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Metrics Grid -->
+          <div class="grid-4" style="margin-top: 1rem;">
+            <div class="ve-metric-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Minute Ventilation (V_E)</span>
+              <div id="wear-ve-rate" style="font-size: 1.8rem; font-weight: 900; color: var(--cyan-accent); margin: 0.2rem 0;">71.8 L/min</div>
+              <span id="wear-ve-mult" style="font-size: 0.72rem; color: #EF4444; font-weight: 800;">11.0× baseline resting</span>
+            </div>
+
+            <div class="ve-metric-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Total PM2.5 Inhaled</span>
+              <div id="wear-pm25-inhaled" style="font-size: 1.8rem; font-weight: 900; color: #EF4444; margin: 0.2rem 0;">710 µg</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Inhaled air volume: 3.23 m³</span>
+            </div>
+
+            <div class="ve-metric-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Deep Alveolar Penetration</span>
+              <div id="wear-deep-deposition" style="font-size: 1.8rem; font-weight: 900; color: #EF4444; margin: 0.2rem 0;">341 µg</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Deposited in lung parenchyma</span>
+            </div>
+
+            <div class="ve-metric-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Cigarette Smoked Equiv</span>
+              <div id="wear-cig-equiv" style="font-size: 1.8rem; font-weight: 900; color: #EAB308; margin: 0.2rem 0;">32.3 cigs</div>
+              <span id="wear-resting-equiv" style="font-size: 0.72rem; color: var(--text-muted);">= 28.5 hrs of resting air</span>
+            </div>
+          </div>
+
+          <div id="wear-advice-box" style="margin-top: 1rem; padding: 0.85rem; background: rgba(239, 68, 68, 0.1); border-left: 3px solid #EF4444; border-radius: 4px; font-size: 0.82rem; color: #fecaca; line-height: 1.45;">
+            CRITICAL WARNING: Minute ventilation at this cardio intensity pulls toxic micro-particulates directly into the deep bronchial alveoli, bypassing nasal cilia. Outdoor cardio MUST be halted immediately. Switch to an indoor HEPA-filtered treadmill.
+          </div>
+        </div>
+
+        <!-- Air Quality Life Index (AQLI) Longevity Calculator -->
+        <div class="card glass-card" style="margin-top: 1.5rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">⏳ Air Quality Life Index (AQLI) Longevity Calculator</div>
+              <span class="card-subtitle">University of Chicago Energy Policy Institute (EPIC) model: Life expectancy gained under clean air standards</span>
+            </div>
+            <div class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">
+              EPIC Chicago Benchmark
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 1rem;">
+            <div class="stat-card" style="text-align: center; padding: 1.25rem;">
+              <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase;">Life Expectancy Gained (Meeting WHO 5 µg/m³)</span>
+              <div id="aqli-who-years" style="font-size: 3rem; font-weight: 900; color: #10B981; margin: 0.25rem 0;">+18.6 Years</div>
+              <span id="aqli-who-months" style="font-size: 0.85rem; color: var(--text-secondary);">(+223 months of healthier human life)</span>
+            </div>
+
+            <div class="stat-card" style="text-align: center; padding: 1.25rem;">
+              <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase;">Life Expectancy Gained (Meeting Indian NAAQS 40 µg/m³)</span>
+              <div id="aqli-naaqs-years" style="font-size: 3rem; font-weight: 900; color: var(--cyan-accent); margin: 0.25rem 0;">+15.2 Years</div>
+              <span id="aqli-savings-lakhs" style="font-size: 0.85rem; color: var(--text-secondary);">Averts ₹72.9 Lakhs in lifetime pulmonary healthcare</span>
+            </div>
+          </div>
+
+          <!-- National Benchmarks Table -->
+          <div style="margin-top: 1rem; overflow-x: auto;">
+            <table class="data-table" style="width: 100%;">
+              <thead>
+                <tr>
+                  <th>Indian Metro / Basin</th>
+                  <th>Annual Mean PM2.5</th>
+                  <th>Life Expectancy Lost vs WHO</th>
+                  <th>Regional Impact Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Delhi-NCR</td><td>110 µg/m³</td><td><strong style="color: #EF4444;">-10.3 Years</strong></td><td>Most Impacted Metropole</td></tr>
+                <tr><td>Lucknow, UP</td><td>98 µg/m³</td><td><strong style="color: #EF4444;">-9.1 Years</strong></td><td>Severe Indo-Gangetic Basin</td></tr>
+                <tr><td>Kanpur, UP</td><td>92 µg/m³</td><td><strong style="color: #F97316;">-8.5 Years</strong></td><td>Industrial Dust Corridor</td></tr>
+                <tr><td>Patna, Bihar</td><td>84 µg/m³</td><td><strong style="color: #F97316;">-7.7 Years</strong></td><td>Mid-Gangetic Plain</td></tr>
+                <tr><td>Kolkata, WB</td><td>58 µg/m³</td><td><strong style="color: #EAB308;">-5.2 Years</strong></td><td>Coastal-Delta Trap</td></tr>
+                <tr><td>Mumbai, MH</td><td>46 µg/m³</td><td><strong style="color: #10B981;">-4.0 Years</strong></td><td>Maritime Dispersion Buffer</td></tr>
+                <tr><td>Bengaluru, KA</td><td>28 µg/m³</td><td><strong style="color: #10B981;">-2.3 Years</strong></td><td>High Altitude Green Buffer</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- "Clean Air Miles" Civic Gamification & Reward Wallet -->
+        <div class="card glass-card" style="margin-top: 1.5rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🏅 Clean Air Miles & Civic Action Rewards</div>
+              <span class="card-subtitle">Earn reward miles for choosing clean travel corridors, public transit, and filing verified civic enforcement notices</span>
+            </div>
+            <div id="miles-tier-badge" class="live-badge" style="background: rgba(36, 123, 253, 0.2); color: var(--cyan-accent); font-weight: 800;">
+              🥈 Silver Shield Tier
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 1rem;">
+            <!-- Miles Balance Box -->
+            <div class="miles-wallet-header">
+              <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--cyan-accent); font-weight: 700;">CURRENT BALANCE</span>
+              <div id="miles-balance-val" style="font-size: 3.2rem; font-weight: 900; color: #fff; margin: 0.2rem 0;">290</div>
+              <span style="font-size: 0.85rem; color: var(--text-secondary);">Clean Air Miles Earned</span>
+              
+              <div style="display: flex; justify-content: center; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
+                <button class="btn-primary" onclick="simulateEarnMiles('Took Delhi Metro Blue Line', 35)">+35 Metro Commute</button>
+                <button class="btn-pill" onclick="simulateEarnMiles('Chose Ridge Forest Clean Route', 50)">+50 Clean Route</button>
+              </div>
+            </div>
+
+            <!-- Unlocked Coupons & Rewards -->
+            <div>
+              <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 0.5rem;">Unlocked Civic Health Rewards:</div>
+              <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                <div class="reward-coupon-card">
+                  <div>
+                    <strong style="color: #10B981; font-size: 1rem;">25% OFF Certified N95 Masks</strong>
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">Redeemable at Apollo Pharmacy & Netmeds</div>
+                    <code style="font-size: 0.72rem; color: var(--cyan-accent); background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 4px;">BREATHE-N95-25</code>
+                  </div>
+                  <button class="btn-pill" onclick="copyCouponCode('BREATHE-N95-25')">Copy Code</button>
+                </div>
+
+                <div class="reward-coupon-card">
+                  <div>
+                    <strong style="color: #10B981; font-size: 1rem;">₹50 Delhi Metro Pass Credit</strong>
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">Instant DMRC Smart Card top-up credit</div>
+                    <code style="font-size: 0.72rem; color: var(--cyan-accent); background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 4px;">METRO-RECHARGE-50</code>
+                  </div>
+                  <button class="btn-pill" onclick="copyCouponCode('METRO-RECHARGE-50')">Copy Code</button>
+                </div>
+
+                <div class="reward-coupon-card">
+                  <div>
+                    <strong style="color: #EAB308; font-size: 1rem;">₹500 OFF True HEPA Replacement Filter</strong>
+                    <div style="font-size: 0.75rem; color: var(--text-secondary);">Unlocks at 400 Miles (110 miles to go!)</div>
+                    <span style="font-size: 0.72rem; color: var(--text-muted);">🔒 Locked</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 6: AI COPILOT (GROUNDED ASSISTANT)     -->
+      <!-- ========================================== -->
+      <section id="tab-assistant" class="tab-panel">
+        <div class="card" style="padding: 0; overflow: hidden;">
+          <div style="padding: 1rem 1.25rem; background: var(--bg-secondary); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <div style="width: 36px; height: 36px; border-radius: var(--radius-sm); background: linear-gradient(135deg, var(--primary-blue), var(--cyan-accent)); display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+                🤖
+              </div>
+              <div>
+                <div style="font-weight: 700; color: #fff;">BREATHE-X AI Environmental Copilot</div>
+                <div style="font-size: 0.75rem; color: var(--text-secondary);">Grounded in Real Sensor Telemetry & Official Health Guidelines</div>
+              </div>
+            </div>
+            <button class="btn-pill" onclick="clearChat()">🗑️ Clear</button>
+          </div>
+
+          <!-- Suggested Prompt Pills -->
+          <div class="prompt-pills-bar">
+            <button class="prompt-pill" onclick="sendQuickPrompt('Can I go for an outdoor run today in Delhi?')">🏃 Safe for outdoor run?</button>
+            <button class="prompt-pill" onclick="sendQuickPrompt('Should I wear an N95 mask today?')">😷 Should I wear a mask?</button>
+            <button class="prompt-pill" onclick="sendQuickPrompt('How do I size an air purifier CADR for my bedroom?')">🏠 Air purifier sizing?</button>
+            <button class="prompt-pill" onclick="sendQuickPrompt('Where are the nearest clean air sanctuaries in Delhi?')">🌳 Clean sanctuaries?</button>
+          </div>
+
+          <!-- Chat Window -->
+          <div class="chat-container">
+            <div class="chat-messages" id="chat-messages-box">
+              <div class="chat-bubble bot">
+                <p>Hello! I am your <strong>BREATHE-X AI Environmental Copilot</strong>.</p>
+                <p style="margin-top: 0.5rem;">I analyze live regulatory air quality feeds from CPCB and Open-Meteo in-situ sensors, compute real-time particulate indices, and provide actionable health and route guidance.</p>
+                <div class="citation-box">
+                  Verified Data Source: CPCB CAAQMS Network & Open-Meteo Real-Time Atmospheric Feed
+                </div>
+              </div>
+            </div>
+
+            <!-- Input Bar with Speech Recognition Microphone -->
+            <div class="chat-input-bar">
+              <button class="btn-pill" id="voice-input-btn" onclick="toggleSpeechRecognition()" title="Voice Input (Speech-to-Text)" style="padding: 0.75rem;">
+                🎙️
+              </button>
+              <input type="text" id="chat-input" class="input-field" placeholder="Ask about air quality, outdoor safety, masks, or health..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+              <button class="btn-primary" onclick="sendChatMessage()" style="padding: 0.75rem 1.25rem;">
+                Send 🚀
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================== -->
+      <!-- TAB 7: CITIZEN REPORTS                     -->
+      <!-- ========================================== -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="grid-2">
+          
+          <!-- Submit New Incident Report Form -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📢 Report Pollution Incident</div>
+              <span class="card-subtitle">Notify Authorities & Citizens</span>
+            </div>
+
+            <form id="incident-form" onsubmit="submitIncidentReport(event)">
+              <div style="display: flex; flex-direction: column; gap: 0.9rem;">
+                <div>
+                  <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">Incident Category</label>
+                  <select id="report-category" class="input-field" required>
+                    <option value="garbage_burning">🔥 Open Garbage / Waste Burning</option>
+                    <option value="construction_dust">🏗️ Uncovered Construction Dust</option>
+                    <option value="industrial_smoke">🏭 Industrial Stack Emissions</option>
+                    <option value="vehicle_emissions">🚗 Severe Vehicular Exhaust</option>
+                    <option value="road_dust">🌪️ Unpaved Road Dust</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">Specific Location / Landmark</label>
+                  <input type="text" id="report-location" class="input-field" placeholder="e.g. Ring Road Underpass, Sarai Kale Khan" required>
+                </div>
+
+                <div>
+                  <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">Detailed Observation</label>
+                  <textarea id="report-desc" class="input-field" rows="3" placeholder="Describe the visible smoke, odor intensity, burning materials, or ongoing dust..." required></textarea>
+                </div>
+
+                <div>
+                  <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">Urgency Level</label>
+                  <select id="report-urgency" class="input-field">
+                    <option value="medium">🟡 Medium — Regular violation</option>
+                    <option value="high">🟠 High — Dense smoke affecting residents</option>
+                    <option value="critical">🔴 Critical — Hazardous toxic fire / emergency</option>
+                    <option value="low">🟢 Low — Minor dust</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.35rem; display: block;">Attach Photo Evidence (Optional)</label>
+                  <input type="file" id="report-image" accept="image/*" class="input-field" onchange="previewReportImage(event)">
+                  <div id="image-preview-box" style="margin-top: 0.5rem; display: none;">
+                    <img id="image-preview" src="" style="max-height: 120px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
+                  </div>
+                </div>
+
+                <button type="submit" class="btn-primary" style="margin-top: 0.5rem;">
+                  📤 Submit Incident to SPCB Portal
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Live Feed of Citizen Reports -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📋 Verified Citizen Submissions</div>
+              <span class="card-subtitle" id="reports-count-tag">Live Feed</span>
+            </div>
+
+            <div id="reports-feed-container" style="max-height: 600px; overflow-y: auto; padding-right: 0.5rem;">
+              <!-- Dynamic Report Cards inserted via app.js -->
+            </div>
+          </div>
+
+          <!-- Section 19 Air Act 1981 Statutory Notice Generator -->
+          <div class="card glass-card" style="margin-top: 1.5rem; border: 1px solid rgba(239, 68, 68, 0.35);">
+            <div class="card-header">
+              <div>
+                <div class="card-title">⚖️ Automated Statutory Notice Generator (Section 19 Air Act 1981)</div>
+                <span class="card-subtitle">Generate legally binding notices to State Pollution Control Boards and SDMs with SHA-256 geotagged evidence</span>
+              </div>
+              <div class="live-badge" style="background: rgba(239, 68, 68, 0.2); color: #EF4444;">
+                Air Act 1981 Enforcement
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top: 1rem;">
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Environmental Violation Category</label>
+                <select id="notice-violation-select" class="input-field" style="margin-top: 0.25rem;">
+                  <option value="uncovered_construction_dust" selected>Fugitive Dust Emission from Uncovered Construction</option>
+                  <option value="open_biomass_burning">Illegal Open Burning of Municipal Solid Waste / Biomass</option>
+                  <option value="industrial_emission">Discharge of Unfiltered Industrial Soot & Dark Smoke</option>
+                  <option value="illegal_diesel_generator">Operation of Non-Compliant Heavy Diesel Generator Sets</option>
+                  <option value="garbage_dump_fire">Open Spontaneous Smoldering at Landfill Site</option>
+                </select>
+              </div>
+
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Exact Geotagged Location / Site Address</label>
+                <input type="text" id="notice-address-input" class="input-field" value="Main Arterial Road, Sector 62, Noida" style="margin-top: 0.25rem;">
+              </div>
+
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Violator Identity / Company Name</label>
+                <input type="text" id="notice-violator-input" class="input-field" value="Commercial Construction Site with open un-misted debris piles" style="margin-top: 0.25rem;">
+              </div>
+
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Complainant / Citizen Name</label>
+                <input type="text" id="notice-complainant-input" class="input-field" value="Concerned Citizen / RWA Clean Air Taskforce" style="margin-top: 0.25rem;">
+              </div>
+            </div>
+
+            <div style="margin-top: 1rem;">
+              <button class="btn-primary" onclick="generateAirActNotice()">
+                ⚡ Generate Statutory Legal Notice & Cryptographic Proof
+              </button>
+            </div>
+
+            <!-- Notice Preview Box -->
+            <div id="notice-preview-container" style="display: none; margin-top: 1rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                <span style="font-size: 0.8rem; font-weight: 700; color: var(--cyan-accent);">Official Statutory Document (Tamper-Evident SHA-256 Proof):</span>
+                <span id="notice-ref-badge" class="live-badge" style="background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent);">REF: BRTX-AIR-ACT-2026-314765</span>
+              </div>
+              <div class="legal-notice-preview" id="notice-text-content"></div>
+
+              <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
+                <button class="btn-primary" onclick="copyNoticeText()">📋 Copy Complete Legal Notice</button>
+                <a id="notice-mailto-btn" href="#" class="btn-pill" style="display: inline-flex; align-items: center; text-decoration: none; padding: 0.6rem 1rem;">
+                  ✉️ Dispatch Official Email to CPCB & DPCC
+                </a>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 8: ADMIN & FEEDS CONSOLE               -->
+      <!-- ========================================== -->
+      <section id="tab-admin" class="tab-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">⚙️ Environmental Operations & Moderation Center</div>
+              <span class="card-subtitle">Real-time Telemetry Health & Incident Moderation Queue</span>
+            </div>
+            <div class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">
+              AUTHORIZED ACCESS
+            </div>
+          </div>
+
+          <!-- Operational Stats Grid -->
+          <div class="grid-3" style="margin-bottom: 1.5rem;">
+            <div class="pollutant-card">
+              <div class="pollutant-name">Active CAAQMS Stations</div>
+              <div class="pollutant-value" id="admin-station-count">15</div>
+              <div class="pollutant-status-pill" style="background: rgba(16, 185, 129, 0.2); color: #10B981;">100% Online</div>
+            </div>
+
+            <div class="pollutant-card">
+              <div class="pollutant-name">Open-Meteo Satellite API</div>
+              <div class="pollutant-value" style="font-size: 1.25rem;">Live Active</div>
+              <div class="pollutant-status-pill" style="background: rgba(57, 213, 255, 0.2); color: var(--cyan-accent);">Latency: 95ms</div>
+            </div>
+
+            <div class="pollutant-card">
+              <div class="pollutant-name">Citizen Reports Queue</div>
+              <div class="pollutant-value" id="admin-reports-count">3</div>
+              <div class="pollutant-status-pill" style="background: rgba(234, 179, 8, 0.2); color: #EAB308;">Requires Moderation</div>
+            </div>
+          </div>
+
+          <!-- Moderation Queue Table -->
+          <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 0.75rem;">
+            🛡️ Citizen Incident Moderation Queue
+          </h3>
+          <div style="overflow-x: auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Category</th>
+                  <th>Location</th>
+                  <th>Urgency</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="admin-reports-table-body">
+                <!-- Dynamically populated via app.js -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Simulated Broadcast Advisory Form -->
+          <div style="margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--border-subtle);">
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 0.5rem;">
+              🚨 Emergency Public Health Broadcast Tool
+            </h3>
+            <p class="card-subtitle" style="margin-bottom: 0.75rem;">Simulate dispatching a mobile push notification and in-app banner for severe air episodes.</p>
+            
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <input type="text" id="broadcast-message" class="input-field" style="flex: 1;" placeholder="Enter emergency advisory, e.g. 'GRAP Stage-IV active in Delhi NCR: Heavy vehicle restriction in effect.'">
+              <button class="btn-primary" onclick="simulateBroadcastAlert()">
+                📢 Broadcast Alert
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 9: POLICY LAB & SCENARIO SIMULATOR     -->
+      <!-- ========================================== -->
+      <section id="tab-simulator" class="tab-panel">
+        <!-- 1. Policy What-If Scenario Simulator -->
+        <div class="card glass-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🧪 Urban Policy "What-If" Scenario Simulator</div>
+              <span class="card-subtitle">Toggle regulatory levers to project dynamic ambient air quality reductions based on IIT-Kanpur & CPCB airshed models</span>
+            </div>
+            <div class="live-badge" style="background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent);">
+              Airshed Simulation Engine
+            </div>
+          </div>
+
+          <!-- Simulation Dial & Comparison -->
+          <div class="sim-dial-box" style="margin-top: 1rem;">
+            <div style="font-size: 0.8rem; text-transform: uppercase; color: var(--cyan-accent); font-weight: 700; letter-spacing: 0.05em;">
+              AIRSHED PROJECTED IMPACT DIAL
+            </div>
+
+            <div class="sim-comparison-grid">
+              <div class="sim-val-card">
+                <div style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase;">Baseline AQI</div>
+                <div id="sim-base-aqi" style="font-size: 2.8rem; font-weight: 900; color: #EF4444; margin: 0.25rem 0;">368</div>
+                <div id="sim-base-cat" style="font-size: 0.85rem; font-weight: 800; color: #EF4444;">Severe</div>
+              </div>
+
+              <div class="sim-arrow-icon">➔</div>
+
+              <div class="sim-val-card" style="border-color: rgba(57, 213, 255, 0.4);">
+                <div style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase;">Projected Mitigated AQI</div>
+                <div id="sim-projected-aqi" style="font-size: 2.8rem; font-weight: 900; color: #10B981; margin: 0.25rem 0;">181</div>
+                <div id="sim-projected-cat" style="font-size: 0.85rem; font-weight: 800; color: #10B981;">Moderate</div>
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: center; gap: 1.5rem; flex-wrap: wrap; margin-top: 0.5rem;">
+              <div class="live-badge" id="sim-drop-badge" style="background: rgba(16, 185, 129, 0.2); color: #10B981; font-size: 0.95rem; font-weight: 800; padding: 0.4rem 1rem;">
+                ↓ 187 AQI Points Saved (-50.9% Airshed Reduction)
+              </div>
+            </div>
+
+            <div id="sim-summary-text" style="font-size: 0.85rem; color: #e2e8f0; margin-top: 0.75rem; line-height: 1.45;">
+              Implementing 4 policy interventions drops AQI by 187 points, transitioning the metropolitan airshed from Severe to Moderate.
+            </div>
+          </div>
+
+          <!-- Interactive Policy Levers -->
+          <div style="margin-top: 1.5rem;">
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 0.75rem;">
+              Active Regulatory & Traffic Policy Levers
+            </h3>
+
+            <div class="grid-2">
+              <div class="lever-card">
+                <div class="lever-info">
+                  <div class="lever-title">🚚 Diesel Commercial Truck & BS-IV Ban</div>
+                  <div class="lever-desc">Prohibit medium/heavy diesel trucks & BS-III/IV diesel cars (-16.5% emissions)</div>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="lever-diesel" checked onchange="runWhatIfSimulation()">
+                  <span class="slider-round"></span>
+                </label>
+              </div>
+
+              <div class="lever-card">
+                <div class="lever-info">
+                  <div class="lever-title">🚗 Odd-Even Private Vehicle Rationing</div>
+                  <div class="lever-desc">Alternate private car usage based on registration plate (-10.5% emissions)</div>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="lever-oddeven" checked onchange="runWhatIfSimulation()">
+                  <span class="slider-round"></span>
+                </label>
+              </div>
+
+              <div class="lever-card">
+                <div class="lever-info">
+                  <div class="lever-title">💻 50% Work-From-Home (WFH) Mandate</div>
+                  <div class="lever-desc">Require hybrid remote work across public & private sector (-8.0% traffic load)</div>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="lever-wfh" onchange="runWhatIfSimulation()">
+                  <span class="slider-round"></span>
+                </label>
+              </div>
+
+              <div class="lever-card">
+                <div class="lever-info">
+                  <div class="lever-title">🏗️ Complete Construction & Demolition Halt</div>
+                  <div class="lever-desc">Zero structural concreting, earth excavation, or drilling (-13.5% dust)</div>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="lever-construction" checked onchange="runWhatIfSimulation()">
+                  <span class="slider-round"></span>
+                </label>
+              </div>
+
+              <div class="lever-card">
+                <div class="lever-info">
+                  <div class="lever-title">🔫 250+ Anti-Smog Guns & Mist Sweeping</div>
+                  <div class="lever-desc">Deploy high-pressure water mist cannons along 13 dust corridors (-7.5% dust)</div>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="lever-antismog" onchange="runWhatIfSimulation()">
+                  <span class="slider-round"></span>
+                </label>
+              </div>
+
+              <div class="lever-card">
+                <div class="lever-info">
+                  <div class="lever-title">🔥 100% Upwind Stubble Burning Enforcement</div>
+                  <div class="lever-desc">Eliminate farm fire residue burning in Punjab, Haryana & UP (-24.0% regional plume)</div>
+                </div>
+                <label class="switch-toggle">
+                  <input type="checkbox" id="lever-stubble" checked onchange="runWhatIfSimulation()">
+                  <span class="slider-round"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. NASA / MODIS Satellite Stubble Plume Tracker -->
+        <div class="card glass-card" style="margin-top: 1.5rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🛰️ NASA MODIS / VIIRS Stubble Smoke Plume Radar</div>
+              <span class="card-subtitle">Thermal anomaly telemetry, wind transport vectors, and SAFAR biomass smoke contribution</span>
+            </div>
+            <div class="live-badge" style="background: rgba(249, 115, 22, 0.15); color: #F97316;">
+              Satellite Thermal Inversion Link
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-top: 1rem;">
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Active Farm Fires (24h)</span>
+              <div id="sat-fire-count" style="font-size: 1.8rem; font-weight: 900; color: #EF4444; margin: 0.2rem 0;">1,314</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">NASA VIIRS 375m anomalies</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Biomass Smoke % in Air</span>
+              <div id="sat-biomass-pct" style="font-size: 1.8rem; font-weight: 900; color: #F97316; margin: 0.2rem 0;">30.9%</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">SAFAR dynamic transport model</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Wind Vector / Speed</span>
+              <div id="sat-wind-vector" style="font-size: 1.5rem; font-weight: 900; color: var(--cyan-accent); margin: 0.2rem 0;">NW · 12 km/h</div>
+              <span id="sat-wind-angle" style="font-size: 0.72rem; color: var(--text-muted);">310° Northwest Corridor</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Plume Transit Delay</span>
+              <div id="sat-transit-hours" style="font-size: 1.8rem; font-weight: 900; color: #fff; margin: 0.2rem 0;">~22.5 h</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Farm belt to NCR arrival</span>
+            </div>
+          </div>
+
+          <div id="sat-advisory-box" style="margin-top: 1rem; padding: 0.85rem; background: rgba(249, 115, 22, 0.1); border-left: 3px solid #F97316; border-radius: 4px; font-size: 0.82rem; color: #fed7aa; line-height: 1.45;">
+            North-westerly upper-level winds directly channel farm fire smoke into the Delhi-NCR bowl. Expect elevated nocturnal smog trapping under calm ground layer conditions.
+          </div>
+
+          <!-- Hotspot districts table -->
+          <div style="margin-top: 1rem; overflow-x: auto;">
+            <table class="data-table" style="width: 100%;">
+              <thead>
+                <tr>
+                  <th>Agricultural District</th>
+                  <th>Fire Anomaly Count</th>
+                  <th>Fire Radiative Power</th>
+                  <th>Corridor Azimuth</th>
+                </tr>
+              </thead>
+              <tbody id="sat-districts-tbody">
+                <tr><td>Sangrur, Punjab</td><td><strong style="color: #EF4444;">342</strong></td><td>58.4 MW</td><td>308° NW</td></tr>
+                <tr><td>Bathinda, Punjab</td><td><strong style="color: #EF4444;">289</strong></td><td>49.2 MW</td><td>302° NW</td></tr>
+                <tr><td>Ludhiana, Punjab</td><td><strong style="color: #F97316;">215</strong></td><td>38.6 MW</td><td>312° NW</td></tr>
+                <tr><td>Tarn Taran, Punjab</td><td><strong style="color: #F97316;">198</strong></td><td>34.0 MW</td><td>315° NW</td></tr>
+                <tr><td>Kaithal, Haryana</td><td><strong style="color: #EAB308;">148</strong></td><td>26.1 MW</td><td>295° WNW</td></tr>
+                <tr><td>Karnal, Haryana</td><td><strong style="color: #EAB308;">122</strong></td><td>21.8 MW</td><td>290° WNW</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3. Flight & Commute Smog/Fog Delay Radar -->
+        <div class="card glass-card" style="margin-top: 1.5rem;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">✈️ Flight & Commute Smog/Fog Delay Radar</div>
+              <span class="card-subtitle">Real-time aviation Runway Visual Range (RVR), CAT-III ILS status, and highway visibility speed advisories</span>
+            </div>
+            <div style="display: flex; gap: 0.5rem;">
+              <select id="flight-airport-select" class="input-field" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" onchange="loadFlightRadar()">
+                <option value="DEL" selected>Indira Gandhi Intl (DEL - Delhi)</option>
+                <option value="ATQ">Amritsar Intl (ATQ)</option>
+                <option value="LKO">Lucknow Intl (LKO)</option>
+                <option value="CCU">Kolkata Intl (CCU)</option>
+                <option value="BOM">Mumbai Intl (BOM)</option>
+                <option value="BLR">Bengaluru Intl (BLR)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-top: 1rem;">
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Runway Visual Range (RVR)</span>
+              <div id="radar-rvr" style="font-size: 1.8rem; font-weight: 900; color: #10B981; margin: 0.2rem 0;">1,969 m</div>
+              <span id="radar-vis" style="font-size: 0.72rem; color: var(--text-muted);">Optical Vis: 1,575 m</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">ILS Approach Tier</span>
+              <div id="radar-ils" class="ils-status-indicator" style="background: rgba(16, 185, 129, 0.2); color: #10B981; margin-top: 0.4rem;">CAT I Standard</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.25rem;">Precision approach active</div>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Flight Delay Probability</span>
+              <div id="radar-delay-risk" style="font-size: 1.8rem; font-weight: 900; color: #10B981; margin: 0.2rem 0;">10%</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Normal operations</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Atmospheric Phenomenon</span>
+              <div id="radar-phenomenon" style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-top: 0.4rem; line-height: 1.3;">Secondary Smog-Fog Trap</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Hygroscopic aerosol growth</span>
+            </div>
+          </div>
+
+          <div style="margin-top: 1rem; padding: 0.85rem; background: rgba(11, 31, 54, 0.8); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <div style="font-size: 0.85rem; font-weight: 700; color: var(--cyan-accent);">🚗 Highway Commute Speed Advisory:</div>
+              <div id="radar-commute-notice" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">
+                Visibility clear for expressway commute. Maintain standard following distance on Yamuna Expressway & NH-48.
+              </div>
+            </div>
+            <div id="radar-speed-limit" class="live-badge" style="background: rgba(16, 185, 129, 0.2); color: #10B981; font-size: 0.95rem; font-weight: 800;">
+              Max Safe Speed: 80 km/h
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 10: REAL ESTATE "BREATHE SCORE"        -->
+      <!-- ========================================== -->
+      <section id="tab-realestate" class="tab-panel">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🏡 Real Estate "Breathe Score" Property Evaluator</div>
+              <span class="card-subtitle">Micro-climate clean air rating (0–100) based on green canopy buffer, expressway distance & industrial exposure</span>
+            </div>
+            <div class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">
+              Clean Air Livability Index
+            </div>
+          </div>
+
+          <!-- Address Search Box -->
+          <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
+            <input type="text" id="property-address-input" class="input-field" style="flex: 1; font-size: 0.9rem;" placeholder="Enter any neighborhood, address, or apartment complex (e.g. Vasant Vihar, Indirapuram, Whitefield)">
+            <button class="btn-primary" onclick="evaluatePropertyBreatheScore()">
+              🔍 Calculate Breathe Score
+            </button>
+          </div>
+
+          <!-- Score Showcase -->
+          <div class="sim-dial-box" style="margin-top: 1.5rem;">
+            <div class="grade-badge-circle" id="breathe-grade-circle" style="background: rgba(16, 185, 129, 0.2); color: #10B981; border: 3px solid #10B981;">
+              A
+            </div>
+            <h2 id="breathe-property-name" style="color: #fff; font-size: 1.4rem; margin: 0.5rem 0 0.2rem 0;">Vasant Vihar, South Delhi</h2>
+            <div id="breathe-verdict-text" style="font-size: 0.95rem; font-weight: 700; color: #10B981;">High Clean Air Quality - Above City Average</div>
+            
+            <div style="display: flex; justify-content: center; gap: 1.5rem; margin-top: 1rem; flex-wrap: wrap;">
+              <div class="stat-card" style="min-width: 130px;">
+                <span style="font-size: 0.72rem; color: var(--text-secondary);">Breathe Score</span>
+                <div id="breathe-score-num" style="font-size: 2.2rem; font-weight: 900; color: #10B981;">78 / 100</div>
+              </div>
+              <div class="stat-card" style="min-width: 130px;">
+                <span style="font-size: 0.72rem; color: var(--text-secondary);">Lifetime Lung Care Savings</span>
+                <div id="breathe-saving-val" style="font-size: 1.3rem; font-weight: 900; color: var(--cyan-accent); margin-top: 0.4rem;">₹14.5 Lakhs+</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Environmental Breakdown Metrics -->
+          <div style="margin-top: 1.5rem;">
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 0.75rem;">
+              Environmental & Zoning Metric Decomposition
+            </h3>
+
+            <div class="grid-2">
+              <div class="stat-card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 0.85rem; font-weight: 700; color: #fff;">🌳 Urban Forest & Green Buffer</span>
+                  <span id="breathe-forest-bonus" class="live-badge" style="background: rgba(16, 185, 129, 0.2); color: #10B981;">+16 pts</span>
+                </div>
+                <div id="breathe-forest-name" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                  Nearest Forest: Sanjay Van Reserve Forest (1.4 km)
+                </div>
+              </div>
+
+              <div class="stat-card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 0.85rem; font-weight: 700; color: #fff;">🛣️ Expressway & Highway Proximity</span>
+                  <span id="breathe-expressway-penalty" class="live-badge" style="background: rgba(249, 115, 22, 0.2); color: #F97316;">-6 pts</span>
+                </div>
+                <div id="breathe-expressway-name" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                  Nearest Highway: Outer Ring Road (1.8 km)
+                </div>
+              </div>
+
+              <div class="stat-card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 0.85rem; font-weight: 700; color: #fff;">🏭 Industrial Corridor Distance</span>
+                  <span id="breathe-industrial-penalty" class="live-badge" style="background: rgba(16, 185, 129, 0.2); color: #10B981;">0 pts (Safe Buffer)</span>
+                </div>
+                <div id="breathe-industrial-name" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                  Nearest Industrial Hub: Mayapuri (4.6 km)
+                </div>
+              </div>
+
+              <div class="stat-card">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span style="font-size: 0.85rem; font-weight: 700; color: #fff;">🏛️ Regional Baseline Air Quality</span>
+                  <span id="breathe-regional-score" class="live-badge" style="background: rgba(57, 213, 255, 0.2); color: var(--cyan-accent);">24 / 40 pts</span>
+                </div>
+                <div id="breathe-regional-info" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.35rem;">
+                  Regional Ambient PM2.5: ~165 µg/m³
+                </div>
+              </div>
+            </div>
+
+            <!-- Architectural Ventilation Recommendation -->
+            <div style="margin-top: 1rem; padding: 0.85rem; background: rgba(7, 20, 38, 0.8); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);">
+              <div style="font-size: 0.85rem; font-weight: 700; color: var(--cyan-accent); margin-bottom: 0.25rem;">
+                🏗️ Architectural & HVAC Ventilation Recommendation:
+              </div>
+              <div id="breathe-ventilation-rec" style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">
+                Natural cross-ventilation during afternoon hours (12 PM - 4 PM) when boundary layer is elevated. Nighttime mechanical air purification with True HEPA filters recommended.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 11: SMOGCAM OPTICAL AI ESTIMATOR       -->
+      <!-- ========================================== -->
+      <section id="tab-smogcam" class="tab-panel">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📸 SmogCam Optical AI Visibility & PM2.5 Estimator</div>
+              <span class="card-subtitle">Estimates atmospheric turbidity, Koschmieder optical extinction & ambient PM2.5 directly from smartphone camera pixels</span>
+            </div>
+            <div class="live-badge" style="background: rgba(57, 213, 255, 0.15); color: var(--cyan-accent);">
+              Dark Channel Prior (DCP) Vision Engine
+            </div>
+          </div>
+
+          <!-- Camera Feed / Upload Viewport -->
+          <div class="smogcam-viewport" style="margin-top: 1rem;">
+            <canvas id="smogcam-canvas" class="smogcam-canvas" width="580" height="320"></canvas>
+            <div class="smogcam-overlay" id="smogcam-overlay">
+              <span style="font-weight: 800; color: var(--cyan-accent);">DCP OPTICAL SCAN ACTIVE</span><br>
+              <span id="smogcam-overlay-text">Optical Extinction: β = 6.61 km⁻¹ • Visibility: 592 m</span>
+            </div>
+          </div>
+
+          <!-- Quick Image Presets & Camera Action -->
+          <div style="display: flex; justify-content: center; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
+            <button class="preset-chip-btn active" onclick="loadSmogCamPreset('delhi_smog', this)">🌆 Delhi Smog Horizon (Winter Inversion)</button>
+            <button class="preset-chip-btn" onclick="loadSmogCamPreset('mumbai_coastal', this)">🏖️ Mumbai Marine Drive (Clear Coastal)</button>
+            <button class="preset-chip-btn" onclick="loadSmogCamPreset('kolkata_fog', this)">🌉 Kolkata Howrah Bridge (Moderate Haze)</button>
+            
+            <label class="btn-primary" style="cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 1rem;">
+              📁 Upload Street Photo
+              <input type="file" id="smogcam-file-input" accept="image/*" style="display: none;" onchange="handleSmogCamUpload(event)">
+            </label>
+            <button class="btn-pill" id="smogcam-webcam-btn" onclick="toggleSmogCamWebcam()">📷 Live Webcam</button>
+          </div>
+
+          <!-- Analysis Results Dial & Metrics -->
+          <div class="grid-4" style="margin-top: 1.5rem;">
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Estimated Ambient PM2.5</span>
+              <div id="smogcam-pm25" style="font-size: 2.2rem; font-weight: 900; color: #EF4444; margin: 0.2rem 0;">261 µg/m³</div>
+              <span id="smogcam-aqi" style="font-size: 0.75rem; font-weight: 700; color: #EF4444;">AQI ~372 (Severe)</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Optical Horizon Visibility</span>
+              <div id="smogcam-vis" style="font-size: 2.2rem; font-weight: 900; color: var(--cyan-accent); margin: 0.2rem 0;">592 m</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Koschmieder Law V = 3.912 / β</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Contrast Extinction</span>
+              <div id="smogcam-contrast" style="font-size: 2.2rem; font-weight: 900; color: #F97316; margin: 0.2rem 0;">70%</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Aerosol Path Radiance Washing</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Aerosol Classification</span>
+              <div id="smogcam-aerosol" style="font-size: 0.95rem; font-weight: 800; color: #fff; margin-top: 0.4rem; line-height: 1.35;">
+                Combustion Soot & Secondary Sulfate Aerosols
+              </div>
+              <span style="font-size: 0.72rem; color: #10B981;">Confidence: 92.4% calibrated</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 12: WHEEZEGUARD ACOUSTIC RESPIRATORY   -->
+      <!-- ========================================== -->
+      <section id="tab-audioai" class="tab-panel">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🎙️ WheezeGuard AI Acoustic Respiratory Analyzer</div>
+              <span class="card-subtitle">Real-time Fast Fourier Transform (FFT) sound spectrogram screening for asthmatic wheezing frequencies (400–1200 Hz)</span>
+            </div>
+            <div id="wheeze-risk-pill" class="live-badge" style="background: rgba(239, 68, 68, 0.2); color: #EF4444; font-weight: 800;">
+              Severe Bronchospastic Airway Narrowing
+            </div>
+          </div>
+
+          <!-- Real-Time Spectrogram Display -->
+          <div class="spectrogram-container" style="margin-top: 1rem;">
+            <canvas id="audio-spectrogram-canvas" class="spectrogram-canvas" width="600" height="160"></canvas>
+            <div style="position: absolute; top: 8px; left: 10px; font-size: 0.7rem; color: var(--cyan-accent); font-family: monospace;">
+              AUDIO FFT SPECTRUM: 0 Hz – 2000 Hz [WHEEZE BAND: 400 - 1200 Hz HIGHLIGHTED]
+            </div>
+          </div>
+
+          <!-- Audio Capture Controls & Presets -->
+          <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1.25rem; flex-wrap: wrap;">
+            <button id="mic-record-btn" class="audio-record-pulse-btn" onclick="toggleMicRecording()">
+              <span id="mic-record-icon">🎙️</span> <span id="mic-record-label">Record Breath / Cough (5s)</span>
+            </button>
+            <button class="preset-chip-btn active" onclick="loadWheezePreset('asthmatic_wheeze', this)">🧪 Test Sample: Asthmatic Wheeze</button>
+            <button class="preset-chip-btn" onclick="loadWheezePreset('normal_breath', this)">🌬️ Test Sample: Normal Healthy Lungs</button>
+            <button class="preset-chip-btn" onclick="loadWheezePreset('bronchial_crackle', this)">⚡ Test Sample: Smog Mucosal Crackles</button>
+          </div>
+
+          <!-- Clinical Acoustic Metrics Grid -->
+          <div class="grid-4" style="margin-top: 1.5rem;">
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Airway Obstruction Index</span>
+              <div id="wheeze-score-val" style="font-size: 2.2rem; font-weight: 900; color: #EF4444; margin: 0.2rem 0;">97 / 100</div>
+              <span style="font-size: 0.72rem; color: #EF4444; font-weight: 700;">Critical Bronchial Resistance</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Dominant Wheeze Frequency</span>
+              <div id="wheeze-freq-val" style="font-size: 2.2rem; font-weight: 900; color: var(--cyan-accent); margin: 0.2rem 0;">680 Hz</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Polyphonic Expiratory Pitch</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Wheeze Band Energy Ratio</span>
+              <div id="wheeze-energy-ratio" style="font-size: 2.2rem; font-weight: 900; color: #F97316; margin: 0.2rem 0;">72%</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">Spectral power in 400-1200 Hz</span>
+            </div>
+
+            <div class="stat-card">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); text-transform: uppercase;">Acoustic Crackle Events</span>
+              <div id="wheeze-crackle-count" style="font-size: 2.2rem; font-weight: 900; color: #fff; margin: 0.2rem 0;">4 Count</div>
+              <span style="font-size: 0.72rem; color: var(--text-muted);">&lt; 20 ms explosive events</span>
+            </div>
+          </div>
+
+          <!-- Clinical Interpretation & Action Box -->
+          <div id="wheeze-advice-box" style="margin-top: 1rem; padding: 0.85rem; background: rgba(239, 68, 68, 0.1); border-left: 3px solid #EF4444; border-radius: 4px; font-size: 0.82rem; color: #fecaca; line-height: 1.45;">
+            <strong>CLINICAL INTERPRETATION:</strong> Prominent high-pitched musical polyphonic wheeze detected at 680 Hz. Characteristic of acute asthmatic bronchoconstriction or COPD exacerbation triggered by atmospheric particulate smog.<br>
+            <strong>EMERGENCY DIRECTIVE:</strong> Administer prescribed rapid-acting bronchodilator (Salbutamol/SABA) immediately. Check peak expiratory flow (PEFR). Relocate to a sealed room with active HEPA air purifier.
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 13: DIY IOT HARDWARE & FIRMWARE        -->
+      <!-- ========================================== -->
+      <section id="tab-hardware" class="tab-panel">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">🛠️ DIY ₹1,200 ($15) ESP32 Citizen Air Node & Firmware Generator</div>
+              <span class="card-subtitle">Democratizing air monitoring: Open-hardware schematic, laser diode calibration, and 1-click Arduino C++ firmware</span>
+            </div>
+            <div class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">
+              Open-Hardware Architecture
+            </div>
+          </div>
+
+          <!-- Circuit Diagram & Pinout Visual -->
+          <div class="circuit-schematic-box" style="margin-top: 1rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; color: var(--cyan-accent); margin-bottom: 0.5rem;">
+              🔌 HARDWARE SCHEMATIC & WIRING MATRIX
+            </div>
+            <div class="grid-3" style="font-size: 0.82rem; color: #cbd5e1; gap: 0.75rem;">
+              <div style="background: rgba(11, 31, 54, 0.8); padding: 0.75rem; border-radius: 6px;">
+                <strong style="color: #fff;">Plantower PMS5003 (Laser PM)</strong><br>
+                Pin 1 (VCC) ➔ <span class="pin-badge">5V / VIN</span><br>
+                Pin 2 (GND) ➔ <span class="pin-badge">GND</span><br>
+                Pin 4 (RXD) ➔ <span class="pin-badge">GPIO 17 (TX2)</span><br>
+                Pin 5 (TXD) ➔ <span class="pin-badge">GPIO 16 (RX2)</span>
+              </div>
+              <div style="background: rgba(11, 31, 54, 0.8); padding: 0.75rem; border-radius: 6px;">
+                <strong style="color: #fff;">BME280 / DHT22 (Temp & RH)</strong><br>
+                VCC ➔ <span class="pin-badge">3.3V</span><br>
+                GND ➔ <span class="pin-badge">GND</span><br>
+                SDA ➔ <span class="pin-badge">GPIO 21 (SDA)</span><br>
+                SCL ➔ <span class="pin-badge">GPIO 22 (SCL)</span>
+              </div>
+              <div style="background: rgba(11, 31, 54, 0.8); padding: 0.75rem; border-radius: 6px;">
+                <strong style="color: #fff;">Bill of Materials (BOM)</strong><br>
+                • ESP32 DevKit: <strong style="color: #10B981;">₹320</strong><br>
+                • Plantower PMS5003: <strong style="color: #10B981;">₹780</strong><br>
+                • BME280 Sensor: <strong style="color: #10B981;">₹140</strong><br>
+                Total Node Cost: <strong style="color: var(--cyan-accent);">₹1,240 ($14.90)</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Firmware Customizer Form -->
+          <div style="margin-top: 1.5rem;">
+            <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 0.75rem;">
+              Generate Your Customized Arduino C++ Firmware (.ino)
+            </h3>
+
+            <div class="grid-4">
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Your WiFi SSID</label>
+                <input type="text" id="diy-wifi-ssid" class="input-field" value="Home_WiFi_2.4G" style="margin-top: 0.25rem;" oninput="generateDiyFirmwareCode()">
+              </div>
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">WiFi Password</label>
+                <input type="password" id="diy-wifi-pass" class="input-field" value="SecretPassword123" style="margin-top: 0.25rem;" oninput="generateDiyFirmwareCode()">
+              </div>
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Balcony / Locality Name</label>
+                <input type="text" id="diy-node-locality" class="input-field" value="Vasant Kunj Pocket C Balcony" style="margin-top: 0.25rem;" oninput="generateDiyFirmwareCode()">
+              </div>
+              <div>
+                <label style="font-size: 0.78rem; color: var(--text-secondary);">Reporting Interval</label>
+                <select id="diy-reporting-interval" class="input-field" style="margin-top: 0.25rem;" onchange="generateDiyFirmwareCode()">
+                  <option value="30">Every 30 seconds</option>
+                  <option value="60" selected>Every 60 seconds (Standard)</option>
+                  <option value="300">Every 5 minutes</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Code Viewer Container -->
+            <div style="margin-top: 1rem; position: relative;">
+              <div class="code-viewer-container" style="max-height: 280px;">
+                <button class="btn-copy-float" onclick="copyDiyFirmware()">📋 Copy Arduino C++ Code</button>
+                <pre id="diy-firmware-code" style="margin: 0; white-space: pre-wrap; font-size: 0.75rem;"></pre>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
+              <button class="btn-primary" onclick="downloadDiyFirmwareIno()">💾 Download sketch.ino</button>
+              <button class="btn-pill" onclick="simulateNewDiyNodePing()">⚡ Simulate Live ESP32 Telemetry Ping</button>
+            </div>
+          </div>
+
+          <!-- Active Citizen Mesh Nodes Table -->
+          <div style="margin-top: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+              <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff;">
+                🌐 Live Community DIY Sensor Mesh (Active Nodes)
+              </h3>
+              <span id="diy-node-count-badge" class="live-badge" style="background: rgba(16, 185, 129, 0.15); color: #10B981;">
+                3 Active Citizen Nodes
+              </span>
+            </div>
+
+            <div style="overflow-x: auto;">
+              <table class="data-table" style="width: 100%;">
+                <thead>
+                  <tr>
+                    <th>Node ID</th>
+                    <th>Locality / Placement</th>
+                    <th>Raw Laser PM2.5</th>
+                    <th>Calibrated PM2.5</th>
+                    <th>AQI</th>
+                    <th>Temp & RH</th>
+                    <th>Mesh Status</th>
+                  </tr>
+                </thead>
+                <tbody id="diy-nodes-tbody">
+                  <!-- Populated dynamically via app.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Shareable Daily Air Report Card Modal -->
+  <div id="share-card-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.8); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(8px);">
+    <div style="background: #0B1F36; border: 1px solid var(--cyan-accent); border-radius: 24px; padding: 1.75rem; max-width: 440px; width: 90%; box-shadow: 0 20px 50px rgba(0,0,0,0.9);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <span style="font-weight: 800; color: #fff; font-size: 1.1rem;">📤 Daily Air Health Card</span>
+        <button class="btn-pill" onclick="closeShareModal()">✕</button>
+      </div>
+
+      <!-- Graphic Card Preview -->
+      <div id="graphic-card-content" style="background: linear-gradient(145deg, #102A45, #071426); border: 2px solid var(--border-accent); border-radius: 18px; padding: 1.5rem; text-align: center;">
+        <div style="font-size: 0.8rem; color: var(--cyan-accent); text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em;">
+          BREATHE-X OFFICIAL AIR REPORT
+        </div>
+        <h3 id="share-card-city" style="color: #fff; font-size: 1.35rem; margin: 0.25rem 0;">Delhi NCR</h3>
+        
+        <div style="margin: 1rem 0;">
+          <span id="share-card-aqi" style="font-size: 3.5rem; font-weight: 900; color: #EF4444; line-height: 1;">368</span>
+          <div id="share-card-cat" style="font-size: 1rem; font-weight: 800; text-transform: uppercase; color: #EF4444; margin-top: 0.25rem;">
+            Very Poor
+          </div>
+        </div>
+
+        <div style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; border-top: 1px solid var(--border-subtle); padding-top: 0.75rem; text-align: left;">
+          • <strong>Dominant Pollutant:</strong> PM2.5 (Fine Particulates)<br>
+          • <strong>Optimal Outdoor Window:</strong> 1:30 PM – 4:30 PM<br>
+          • <strong>Advisory:</strong> Certified N95 Mask Mandatory
+        </div>
+
+        <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.75rem;">
+          Verified by CPCB CAAQMS & Open-Meteo In-Situ Feed
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem;">
+        <button class="btn-primary" onclick="copyShareText()" style="flex: 1;">
+          📋 Copy WhatsApp Text
+        </button>
+        <button class="btn-pill" onclick="closeShareModal()" style="padding: 0.75rem 1rem;">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-nav-bar">
+    <button class="tab-btn active" data-tab="home" onclick="switchTab('home')">
+      <span>📊</span>
+      <span style="font-size: 0.72rem;">Home</span>
+    </button>
+    <button class="tab-btn" data-tab="explore" onclick="switchTab('explore')">
+      <span>🗺️</span>
+      <span style="font-size: 0.72rem;">Explore</span>
+    </button>
+    <button class="tab-btn" data-tab="routes" onclick="switchTab('routes')">
+      <span>🧭</span>
+      <span style="font-size: 0.72rem;">Routes</span>
+    </button>
+    <button class="tab-btn" data-tab="iaq" onclick="switchTab('iaq')">
+      <span>🏠</span>
+      <span style="font-size: 0.72rem;">IAQ</span>
+    </button>
+    <button class="tab-btn" data-tab="exposure" onclick="switchTab('exposure')">
+      <span>🫁</span>
+      <span style="font-size: 0.72rem;">Dose</span>
+    </button>
+    <button class="tab-btn" data-tab="assistant" onclick="switchTab('assistant')">
+      <span>🤖</span>
+      <span style="font-size: 0.72rem;">Copilot</span>
+    </button>
+    <button class="tab-btn" data-tab="reports" onclick="switchTab('reports')">
+      <span>📢</span>
+      <span style="font-size: 0.72rem;">Reports</span>
+    </button>
+    <button class="tab-btn" data-tab="simulator" onclick="switchTab('simulator')">
+      <span>🧪</span>
+      <span style="font-size: 0.72rem;">Policy</span>
+    </button>
+    <button class="tab-btn" data-tab="realestate" onclick="switchTab('realestate')">
+      <span>🏡</span>
+      <span style="font-size: 0.72rem;">Property</span>
+    </button>
+    <button class="tab-btn" data-tab="smogcam" onclick="switchTab('smogcam')">
+      <span>📸</span>
+      <span style="font-size: 0.72rem;">SmogCam</span>
+    </button>
+    <button class="tab-btn" data-tab="audioai" onclick="switchTab('audioai')">
+      <span>🎙️</span>
+      <span style="font-size: 0.72rem;">Wheeze</span>
+    </button>
+    <button class="tab-btn" data-tab="hardware" onclick="switchTab('hardware')">
+      <span>🛠️</span>
+      <span style="font-size: 0.72rem;">DIY IoT</span>
+    </button>
+    <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')">
+      <span>⚙️</span>
+      <span style="font-size: 0.72rem;">Admin</span>
+    </button>
+  </nav>
+
+  <!-- Application Logic Scripts -->
+  <script src="/js/app.js?v=4.0"></script>
+</body>
+</html>

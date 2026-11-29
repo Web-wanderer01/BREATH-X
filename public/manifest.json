@@ -1,0 +1,22 @@
+{
+  "name": "BREATHE-X: Intelligent Urban Air Quality Platform",
+  "short_name": "BREATHE-X",
+  "description": "Know Your Air. Protect Your Health. Breathe Smarter. Full-stack urban air quality intelligence.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071426",
+  "theme_color": "#247BFD",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

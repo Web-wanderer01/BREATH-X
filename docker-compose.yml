@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  breathe-x-app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+      - DATABASE_URL=sqlite:///data/breathe_x.db
+    volumes:
+      - data-volume:/app/data
+    restart: unless-stopped
+
+volumes:
+  data-volume:
