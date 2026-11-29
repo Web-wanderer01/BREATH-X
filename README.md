@@ -284,13 +284,13 @@ Output:
 
 ---
 
-## 🌐 Vercel Serverless & Cloud Deployment
+## 🌐 One-Click Vercel Deployment
 
-BREATHE-X is pre-configured for one-click **Vercel** deployment with zero-config `@vercel/node` serverless functions and edge static file caching:
+BREATHE-X is fully configured for native **Vercel Serverless** deployment (zero Docker required):
 
-1. Import `https://github.com/Web-wanderer01/BREATH-X.git` into your [Vercel Dashboard](https://vercel.com).
+1. Go to [vercel.com/new](https://vercel.com/new) and select `BREATH-X`.
 2. Framework Preset: **Other** (Root directory: `./`).
-3. Deploy! Vercel serves the high-performance UI from `public/` globally and routes all 31 REST API endpoints through `api/index.js`.
+3. Click **Deploy**. Vercel will serve all static assets from `public/` at the edge and deploy the 31 REST API routes through serverless functions in `api/`.
 
 ---
 
