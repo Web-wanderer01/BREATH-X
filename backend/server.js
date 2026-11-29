@@ -2482,6 +2482,7 @@ const MIME_TYPES = {
 async function requestHandler(req, res) {
   const requestUrl = (req.headers && (req.headers['x-forwarded-uri'] || req.headers['x-matched-path'])) || req.originalUrl || req.url;
   const parsedUrl = url.parse(requestUrl, true);
+  parsedUrl.query = Object.assign({}, parsedUrl.query || {}, req.query || {});
   const pathname = parsedUrl.pathname;
   const method = req.method;
 
@@ -2508,6 +2509,17 @@ async function requestHandler(req, res) {
   }
 
   function getJsonBody(callback) {
+    if (req.body !== undefined && req.body !== null) {
+      if (typeof req.body === 'object') {
+        return callback(null, req.body);
+      }
+      try {
+        const parsed = typeof req.body === 'string' && req.body ? JSON.parse(req.body) : req.body;
+        return callback(null, parsed || {});
+      } catch (err) {
+        return callback(err, null);
+      }
+    }
     let body = '';
     req.on('data', chunk => {
       body += chunk.toString();
