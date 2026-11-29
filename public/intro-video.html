@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BREATHE-X: 30-Second Intro Video & Presentation Player</title>
+  <style>
+    :root {
+      --bg: #071426;
+      --card: #0c2038;
+      --primary: #247BFD;
+      --accent: #39D5FF;
+      --hazard: #FF3B30;
+      --warning: #F5A623;
+      --success: #30D158;
+      --text: #F0F6FC;
+      --muted: #8B949E;
+      --border: #1E3A5F;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.25rem;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #247BFD, #39D5FF);
+      color: #000;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    /* Video Player Viewport */
+    .video-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(36, 123, 253, 0.2);
+      border: 2px solid var(--border);
+    }
+
+    canvas#video-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay-hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .recording-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 59, 48, 0.25);
+      border: 1px solid var(--hazard);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: bold;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .recording-indicator.active {
+      opacity: 1;
+    }
+    .recording-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--hazard);
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* Video Control Panel */
+    .controls-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .timeline-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .timeline-slider {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 6px;
+      background: #1b385a;
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+    .timeline-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .time-display {
+      font-family: monospace;
+      font-size: 0.9rem;
+      color: var(--accent);
+      min-width: 90px;
+      text-align: right;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-group-left, .btn-group-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button.control-btn {
+      background: #122b49;
+      color: #fff;
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    button.control-btn:hover {
+      background: #193a63;
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    button.primary-btn {
+      background: linear-gradient(135deg, #247BFD, #1860cb);
+      border-color: #39D5FF;
+      box-shadow: 0 4px 15px rgba(36, 123, 253, 0.35);
+    }
+    button.primary-btn:hover {
+      background: linear-gradient(135deg, #39D5FF, #247BFD);
+      color: #000;
+    }
+
+    button.record-btn {
+      background: linear-gradient(135deg, #FF3B30, #c0261d);
+      border-color: #ff6b64;
+    }
+    button.record-btn:hover {
+      background: #ff5247;
+      box-shadow: 0 0 15px rgba(255, 59, 48, 0.5);
+    }
+
+    .scene-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .chip {
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      background: #0f2642;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .chip:hover, .chip.active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: #16365c;
+    }
+
+    .teleprompter-box {
+      background: rgba(12, 32, 56, 0.7);
+      border-left: 3px solid var(--accent);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      color: #cad8e8;
+      font-style: italic;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    
+    <!-- Top Navigation Header -->
+    <div class="header-bar">
+      <div class="brand">
+        <span>🌫️ BREATHE-X</span>
+        <span class="brand-badge">Official 30s Pitch Video</span>
+      </div>
+      <div>
+        <a href="/" style="color: var(--accent); text-decoration: none; font-size: 0.85rem; font-weight: 600;">← Back to Platform</a>
+      </div>
+    </div>
+
+    <!-- 16:9 Video Viewport -->
+    <div class="video-viewport">
+      <canvas id="video-canvas" width="1280" height="720"></canvas>
+      
+      <div class="overlay-hud">
+        <div style="letter-spacing: 1px;">BREATHE-X // CINEMATIC ENGINE v4.0</div>
+        <div id="recording-badge" class="recording-indicator">
+          <span class="recording-dot"></span>
+          <span>RECORDING MP4/WEBM</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video Player Controls -->
+    <div class="controls-panel">
+      <!-- Scrubber -->
+      <div class="timeline-container">
+        <input type="range" id="timeline" class="timeline-slider" min="0" max="30" step="0.05" value="0">
+        <span id="time-display" class="time-display">00:00 / 00:30</span>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="button-row">
+        <div class="btn-group-left">
+          <button id="play-btn" class="control-btn primary-btn">▶ Play Video</button>
+          <button id="restart-btn" class="control-btn">⏮ Restart</button>
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); cursor: pointer; margin-left: 8px;">
+            <input type="checkbox" id="voiceover-toggle" checked style="accent-color: var(--accent);">
+            <span>AI Voiceover</span>
+          </label>
+        </div>
+
+        <div class="btn-group-right">
+          <button id="record-btn" class="control-btn record-btn">🎥 Record & Download Video</button>
+        </div>
+      </div>
+
+      <!-- Scene Quick Jump Chips -->
+      <div class="scene-chips">
+        <span class="chip" onclick="seekTo(0)">00:00 - 1. The Crisis</span>
+        <span class="chip" onclick="seekTo(6)">00:06 - 2. BREATHE-X</span>
+        <span class="chip" onclick="seekTo(11)">00:11 - 3. Edge AI</span>
+        <span class="chip" onclick="seekTo(17)">00:17 - 4. IoT & Routes</span>
+        <span class="chip" onclick="seekTo(23)">00:23 - 5. Civic Outro</span>
+      </div>
+
+      <!-- Live Teleprompter Script -->
+      <div id="teleprompter" class="teleprompter-box">
+        "Every winter, toxic air suffocates our cities, stealing over a decade from our lifespans..."
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // --- 30-SECOND VIDEO ENGINE WITH SOUND SYNTHESIZER & RECORDER ---
+    const canvas = document.getElementById('video-canvas');
+    const ctx = canvas.getContext('2d');
+    const timeline = document.getElementById('timeline');
+    const timeDisplay = document.getElementById('time-display');
+    const playBtn = document.getElementById('play-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const recordBtn = document.getElementById('record-btn');
+    const teleprompter = document.getElementById('teleprompter');
+    const voiceoverToggle = document.getElementById('voiceover-toggle');
+    const recordingBadge = document.getElementById('recording-badge');
+
+    const TOTAL_DURATION = 30.0;
+    let currentTime = 0;
+    let isPlaying = false;
+    let lastTimestamp = 0;
+    let animationFrameId = null;
+
+    // Web Audio Synthesizer
+    let audioCtx = null;
+    let masterGain = null;
+    let destNode = null; // for recording
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.setValueAtTime(0.6, audioCtx.currentTime);
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // Play EAS Emergency Chime (853Hz + 960Hz)
+    function playEASChime() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc1.frequency.setValueAtTime(853, t);
+      osc2.frequency.setValueAtTime(960, t);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.2, t + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(masterGain);
+      if (destNode) gain.connect(destNode);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc1.stop(t + 0.85);
+      osc2.stop(t + 0.85);
+    }
+
+    // Play Cinematic Sub-Bass Impact
+    function playBassBoom() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140, t);
+      osc.frequency.exponentialRampToValueAtTime(32, t + 0.8);
+
+      gain.gain.setValueAtTime(0.4, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      if (destNode) gain.connect(destNode);
+
+      osc.start(t);
+      osc.stop(t + 1.2);
+    }
+
+    // Play High-Tech Radar Sweep
+    function playRadarSweep() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1200, t);
+      osc.frequency.linearRampToValueAtTime(400, t + 0.25);
+
+      gain.gain.setValueAtTime(0.15, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      if (destNode) gain.connect(destNode);
+
+      osc.start(t);
+      osc.stop(t + 0.32);
+    }
+
+    // Narration Speech Synthesis Script Segments
+    const SCRIPT_SEGMENTS = [
+      { start: 0.1, end: 5.8, text: "Every winter, toxic air suffocates our cities, stealing over a decade from our lifespans." },
+      { start: 6.0, end: 10.8, text: "Introducing BREATHE-X: the world's first unified clean-air intelligence and civic defense platform." },
+      { start: 11.0, end: 16.8, text: "SmogCam estimates fine particulate levels straight from your camera, while WheezeGuard detects asthma wheezing via microphone." },
+      { start: 17.0, end: 22.8, text: "Deploy grassroots sensors for fifteen dollars, and navigate green corridors that cut inhaled toxic dose by forty percent." },
+      { start: 23.0, end: 29.5, text: "Instant emergency radio, printable clean-air tags, and life-saving oxygen locators. BREATHE-X: Defending every single breath." }
+    ];
+
+    let spokenFlags = [false, false, false, false, false];
+
+    function triggerSpeech(index) {
+      if (!voiceoverToggle.checked || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(SCRIPT_SEGMENTS[index].text);
+      utterance.rate = 1.05;
+      utterance.pitch = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // Particles system for background
+    const PARTICLES = Array.from({ length: 90 }, () => ({
+      x: Math.random() * 1280,
+      y: Math.random() * 720,
+      size: Math.random() * 2.8 + 1,
+      speedX: (Math.random() - 0.5) * 1.5,
+      speedY: (Math.random() - 0.5) * 1.5,
+      alpha: Math.random() * 0.6 + 0.2
+    }));
+
+    // --- MAIN RENDER LOOP ---
+    function renderScene(t) {
+      ctx.clearRect(0, 0, 1280, 720);
+
+      // 1. Dark Gradient Atmosphere Background
+      const bgGrad = ctx.createLinearGradient(0, 0, 1280, 720);
+      bgGrad.addColorStop(0, '#040d1a');
+      bgGrad.addColorStop(1, '#07182c');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 1280, 720);
+
+      // Render Floating Atmospheric Smog Particles
+      ctx.fillStyle = '#8ca8cc';
+      PARTICLES.forEach(p => {
+        p.x = (p.x + p.speedX + 1280) % 1280;
+        p.y = (p.y + p.speedY + 720) % 720;
+        ctx.globalAlpha = p.alpha * (0.4 + Math.sin(t * 2 + p.x) * 0.2);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1.0;
+
+      // ==========================================
+      // SCENE 1: THE CRISIS (0.0s - 6.0s)
+      // ==========================================
+      if (t < 6.0) {
+        teleprompter.textContent = `Scene 1 [00:00 - 00:06]: ${SCRIPT_SEGMENTS[0].text}`;
+        if (!spokenFlags[0] && t >= 0.1) {
+          spokenFlags[0] = true;
+          triggerSpeech(0);
+          playBassBoom();
+        }
+
+        const sceneT = t / 6.0;
+
+        // Pulsing Red Danger Vignette
+        const radGrad = ctx.createRadialGradient(640, 360, 200, 640, 360, 700);
+        const redPulse = 0.35 + Math.sin(t * 6) * 0.15;
+        radGrad.addColorStop(0, 'rgba(255, 59, 48, 0)');
+        radGrad.addColorStop(1, `rgba(255, 59, 48, ${redPulse})`);
+        ctx.fillStyle = radGrad;
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // Subtitle
+        ctx.fillStyle = '#FF6B64';
+        ctx.font = '600 24px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CRITICAL ENVIRONMENTAL CRISIS', 640, 200);
+
+        // Rising AQI Counter
+        const aqiVal = Math.floor(180 + sceneT * (465 - 180));
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 110px monospace';
+        ctx.fillText(aqiVal.toString(), 640, 330);
+
+        ctx.fillStyle = '#FF453A';
+        ctx.font = '700 32px -apple-system, sans-serif';
+        ctx.fillText('SEVERE+ EMERGENCY HAZARD', 640, 390);
+
+        // Core Impact Typography
+        ctx.fillStyle = '#E1EBF5';
+        ctx.font = '500 36px -apple-system, sans-serif';
+        ctx.fillText('Every single breath steals up to 12 years of life.', 640, 480);
+
+        // Stat Badge
+        drawBadge(640, 560, 'WHO Guidelines Exceeded by 48x', '#FF3B30');
+      }
+
+      // ==========================================
+      // SCENE 2: MEET BREATHE-X (6.0s - 11.0s)
+      // ==========================================
+      else if (t < 11.0) {
+        teleprompter.textContent = `Scene 2 [00:06 - 00:11]: ${SCRIPT_SEGMENTS[1].text}`;
+        if (!spokenFlags[1]) {
+          spokenFlags[1] = true;
+          triggerSpeech(1);
+          playEASChime();
+          playBassBoom();
+        }
+
+        const sceneT = (t - 6.0) / 5.0;
+
+        // Cyan Radial Burst
+        const burstGrad = ctx.createRadialGradient(640, 360, 50, 640, 360, 650);
+        burstGrad.addColorStop(0, 'rgba(57, 213, 255, 0.25)');
+        burstGrad.addColorStop(1, 'rgba(7, 20, 38, 0)');
+        ctx.fillStyle = burstGrad;
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // Hero Logo Reveal
+        ctx.shadowColor = '#39D5FF';
+        ctx.shadowBlur = 30;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 100px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('BREATHE-X', 640, 280);
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#39D5FF';
+        ctx.font = '700 34px -apple-system, sans-serif';
+        ctx.fillText('Intelligent Urban Air Quality Defense Platform', 640, 350);
+
+        // Mission Statement
+        ctx.fillStyle = '#F0F6FC';
+        ctx.font = '600 38px -apple-system, sans-serif';
+        ctx.fillText('"From Passive Victims... to Active Defenders."', 640, 460);
+
+        // Feature Tags
+        drawPillsRow(640, 560, ['31 Production APIs', 'Zero-GPU Client Vision', '100% Open Data']);
+      }
+
+      // ==========================================
+      // SCENE 3: DUAL EDGE AI ENGINES (11.0s - 17.0s)
+      // ==========================================
+      else if (t < 17.0) {
+        teleprompter.textContent = `Scene 3 [00:11 - 00:17]: ${SCRIPT_SEGMENTS[2].text}`;
+        if (!spokenFlags[2]) {
+          spokenFlags[2] = true;
+          triggerSpeech(2);
+          playRadarSweep();
+        }
+
+        const sceneT = (t - 11.0) / 6.0;
+
+        ctx.fillStyle = '#39D5FF';
+        ctx.font = '700 24px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('BREAKTHROUGH EDGE AI TECHNOLOGY', 640, 100);
+
+        // Split Screen Boxes
+        // Left Box: SmogCam Optical AI
+        drawGlassCard(120, 140, 480, 480, 'SmogCam Optical AI', '#247BFD');
+        ctx.fillStyle = '#F0F6FC';
+        ctx.font = '600 22px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Optical PM2.5 Estimation from Camera', 360, 240);
+
+        // Simulated Camera Crosshair
+        ctx.strokeStyle = '#39D5FF';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(260, 280, 200, 160);
+        ctx.fillStyle = 'rgba(57, 213, 255, 0.15)';
+        ctx.fillRect(260, 280, 200, 160);
+        ctx.fillStyle = '#39D5FF';
+        ctx.font = '700 26px monospace';
+        ctx.fillText('261 µg/m³', 360, 360);
+        ctx.font = '500 16px monospace';
+        ctx.fillText('Visibility: 592 m', 360, 395);
+
+        ctx.fillStyle = '#8B949E';
+        ctx.font = '500 15px -apple-system, sans-serif';
+        ctx.fillText('Dark Channel Prior + Koschmieder Law', 360, 560);
+
+        // Right Box: WheezeGuard Acoustic AI
+        drawGlassCard(680, 140, 480, 480, 'WheezeGuard Acoustic AI', '#30D158');
+        ctx.fillStyle = '#F0F6FC';
+        ctx.font = '600 22px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Asthma Triage from Microphone FFT', 920, 240);
+
+        // Simulated FFT Spectrogram Wave
+        ctx.strokeStyle = '#30D158';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let x = 740; x <= 1100; x += 10) {
+          const waveY = 360 + Math.sin(x * 0.08 + t * 15) * 35 * Math.sin(sceneT * 5);
+          if (x === 740) ctx.moveTo(x, waveY);
+          else ctx.lineTo(x, waveY);
+        }
+        ctx.stroke();
+
+        ctx.fillStyle = '#30D158';
+        ctx.font = '800 32px monospace';
+        ctx.fillText('OBSTRUCTION: 98/100', 920, 440);
+        ctx.font = '600 16px -apple-system, sans-serif';
+        ctx.fillText('400-1200 Hz Wheeze Harmonics Detected', 920, 480);
+        ctx.fillStyle = '#8B949E';
+        ctx.font = '500 15px -apple-system, sans-serif';
+        ctx.fillText('2048-bin Web Audio API Fast Fourier Transform', 920, 560);
+      }
+
+      // ==========================================
+      // SCENE 4: IOT MESH & CLEAN ROUTES (17.0s - 23.0s)
+      // ==========================================
+      else if (t < 23.0) {
+        teleprompter.textContent = `Scene 4 [00:17 - 00:23]: ${SCRIPT_SEGMENTS[3].text}`;
+        if (!spokenFlags[3]) {
+          spokenFlags[3] = true;
+          triggerSpeech(3);
+          playRadarSweep();
+        }
+
+        const sceneT = (t - 17.0) / 6.0;
+
+        ctx.fillStyle = '#F5A623';
+        ctx.font = '700 24px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GRASSROOTS HARDWARE & ACTIONABLE NAVIGATION', 640, 100);
+
+        // Left: $15 Open Hardware Mesh
+        drawGlassCard(120, 140, 480, 480, '₹1,200 ($15) ESP32 Mesh', '#F5A623');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 26px -apple-system, sans-serif';
+        ctx.fillText('Open-Hardware Citizen Mesh', 360, 240);
+
+        // Circuit representation
+        ctx.fillStyle = '#163861';
+        ctx.fillRect(240, 280, 240, 160);
+        ctx.strokeStyle = '#F5A623';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(240, 280, 240, 160);
+        ctx.fillStyle = '#F5A623';
+        ctx.font = '700 22px monospace';
+        ctx.fillText('ESP32 + PMS5003', 360, 365);
+
+        ctx.fillStyle = '#39D5FF';
+        ctx.font = '600 17px -apple-system, sans-serif';
+        ctx.fillText('Hygroscopic Swelling Calibration', 360, 480);
+        ctx.fillStyle = '#8B949E';
+        ctx.font = '500 15px monospace';
+        ctx.fillText('PM2.5_cal = PM2.5 / (1 + 0.28*RH^2)', 360, 520);
+        ctx.fillText('Auto C++ Firmware Flasher Ready', 360, 560);
+
+        // Right: Clean Route Engine
+        drawGlassCard(680, 140, 480, 480, 'Clean-Air Route Engine', '#39D5FF');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 26px -apple-system, sans-serif';
+        ctx.fillText('Micro-Exposure Inhaled Dose', 920, 240);
+
+        // Comparative Routes visualization
+        ctx.fillStyle = '#FF3B30';
+        ctx.font = '700 20px -apple-system, sans-serif';
+        ctx.fillText('Highway Route: 420 AQI', 920, 310);
+
+        ctx.fillStyle = '#30D158';
+        ctx.font = '800 36px -apple-system, sans-serif';
+        ctx.fillText('SAVE 41% TOXIC DOSE', 920, 380);
+        ctx.font = '600 20px -apple-system, sans-serif';
+        ctx.fillText('via Clean Green Corridor', 920, 420);
+
+        ctx.fillStyle = '#8B949E';
+        ctx.font = '500 15px -apple-system, sans-serif';
+        ctx.fillText('Based on EPA Minute Ventilation (V_E) Model', 920, 560);
+      }
+
+      // ==========================================
+      // SCENE 5: CIVIC OUTRO & CTA (23.0s - 30.0s)
+      // ==========================================
+      else {
+        teleprompter.textContent = `Scene 5 [00:23 - 00:30]: ${SCRIPT_SEGMENTS[4].text}`;
+        if (!spokenFlags[4]) {
+          spokenFlags[4] = true;
+          triggerSpeech(4);
+          playEASChime();
+          playBassBoom();
+        }
+
+        const sceneT = (t - 23.0) / 7.0;
+
+        // Glowing Blue Outro Background
+        const glowGrad = ctx.createRadialGradient(640, 360, 20, 640, 360, 600);
+        glowGrad.addColorStop(0, 'rgba(36, 123, 253, 0.3)');
+        glowGrad.addColorStop(1, 'rgba(4, 13, 26, 0)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(0, 0, 1280, 720);
+
+        // Grand Finale Title
+        ctx.shadowColor = '#39D5FF';
+        ctx.shadowBlur = 35;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 95px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('BREATHE-X', 640, 240);
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#39D5FF';
+        ctx.font = '700 34px -apple-system, sans-serif';
+        ctx.fillText('DEFENDING EVERY BREATH', 640, 310);
+
+        // 4 Key Pill Highlights
+        drawPillsRow(640, 380, ['Emergency Radio', 'Printable Badges', 'Oxygen Locator', 'Clean Air Miles']);
+
+        // Call to Action Box
+        ctx.fillStyle = 'rgba(12, 32, 56, 0.85)';
+        ctx.fillRect(280, 440, 720, 180);
+        ctx.strokeStyle = '#247BFD';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(280, 440, 720, 180);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 28px -apple-system, sans-serif';
+        ctx.fillText('Live Demo Operational & Ready to Test', 640, 490);
+
+        ctx.fillStyle = '#39D5FF';
+        ctx.font = '700 32px monospace';
+        ctx.fillText('http://localhost:3000/', 640, 545);
+
+        ctx.fillStyle = '#8B949E';
+        ctx.font = '500 18px monospace';
+        ctx.fillText('github.com/Web-wanderer01/BREATH-X', 640, 590);
+      }
+
+      // Draw bottom progress indicator inside canvas
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.fillRect(0, 715, 1280, 5);
+      ctx.fillStyle = '#39D5FF';
+      ctx.fillRect(0, 715, (t / TOTAL_DURATION) * 1280, 5);
+    }
+
+    // Canvas Helpers
+    function drawBadge(x, y, text, color) {
+      ctx.save();
+      ctx.font = '700 18px -apple-system, sans-serif';
+      const w = ctx.measureText(text).width + 36;
+      ctx.fillStyle = color;
+      ctx.fillRect(x - w / 2, y - 20, w, 40);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+
+    function drawPillsRow(x, y, pills) {
+      const total = pills.length;
+      const spacing = 220;
+      const startX = x - ((total - 1) * spacing) / 2;
+
+      pills.forEach((p, i) => {
+        const px = startX + i * spacing;
+        ctx.save();
+        ctx.fillStyle = 'rgba(30, 58, 95, 0.7)';
+        ctx.strokeStyle = '#39D5FF';
+        ctx.lineWidth = 1;
+        ctx.fillRect(px - 95, y - 18, 190, 36);
+        ctx.strokeRect(px - 95, y - 18, 190, 36);
+        ctx.fillStyle = '#F0F6FC';
+        ctx.font = '600 14px -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p, px, y);
+        ctx.restore();
+      });
+    }
+
+    function drawGlassCard(x, y, w, h, title, borderColor) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(12, 32, 56, 0.85)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = borderColor || '#1E3A5F';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+
+      ctx.fillStyle = borderColor || '#39D5FF';
+      ctx.font = '800 20px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, x + w / 2, y + 45);
+      ctx.restore();
+    }
+
+    // --- PLAYBACK CONTROLS ---
+    function updateTimelineDisplay() {
+      timeline.value = currentTime;
+      const curSec = Math.floor(currentTime).toString().padStart(2, '0');
+      const curMs = Math.floor((currentTime % 1) * 100).toString().padStart(2, '0');
+      timeDisplay.textContent = `00:${curSec}.${curMs.slice(0,1)} / 00:30`;
+    }
+
+    function step(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = (timestamp - lastTimestamp) / 1000;
+      lastTimestamp = timestamp;
+
+      if (isPlaying) {
+        currentTime += dt;
+        if (currentTime >= TOTAL_DURATION) {
+          currentTime = TOTAL_DURATION;
+          isPlaying = false;
+          playBtn.textContent = '▶ Replay';
+          if (mediaRecorder && mediaRecorder.state === 'recording') {
+            stopRecording();
+          }
+        }
+        updateTimelineDisplay();
+      }
+
+      renderScene(currentTime);
+
+      if (isPlaying || currentTime < TOTAL_DURATION) {
+        animationFrameId = requestAnimationFrame(step);
+      }
+    }
+
+    function playVideo() {
+      initAudio();
+      isPlaying = true;
+      lastTimestamp = performance.now();
+      playBtn.textContent = '⏸ Pause';
+      animationFrameId = requestAnimationFrame(step);
+    }
+
+    function pauseVideo() {
+      isPlaying = false;
+      playBtn.textContent = '▶ Play';
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function togglePlay() {
+      if (currentTime >= TOTAL_DURATION) {
+        seekTo(0);
+      }
+      if (isPlaying) {
+        pauseVideo();
+      } else {
+        playVideo();
+      }
+    }
+
+    function seekTo(sec) {
+      currentTime = Math.min(Math.max(sec, 0), TOTAL_DURATION);
+      updateTimelineDisplay();
+      renderScene(currentTime);
+
+      // Reset spoken flags for segments ahead
+      spokenFlags = SCRIPT_SEGMENTS.map(s => currentTime > s.end);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    // Event Listeners
+    playBtn.addEventListener('click', togglePlay);
+    restartBtn.addEventListener('click', () => seekTo(0));
+
+    timeline.addEventListener('input', (e) => {
+      seekTo(parseFloat(e.target.value));
+    });
+
+    // --- VIDEO RECORDING ENGINE (MediaRecorder to MP4/WebM) ---
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    function startRecording() {
+      initAudio();
+      recordingBadge.classList.add('active');
+      recordBtn.textContent = '⏹ Stop & Save Video';
+      recordBtn.style.background = '#888';
+
+      // 1. Capture 60fps canvas stream
+      const videoStream = canvas.captureStream(60);
+
+      // 2. Capture Web Audio stream
+      destNode = audioCtx.createMediaStreamDestination();
+      masterGain.connect(destNode);
+
+      // Combine audio + video tracks
+      const combinedStream = new MediaStream([
+        ...videoStream.getVideoTracks(),
+        ...destNode.stream.getAudioTracks()
+      ]);
+
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : 'video/webm';
+
+      mediaRecorder = new MediaRecorder(combinedStream, {
+        mimeType: mimeType,
+        videoBitsPerSecond: 6000000 // 6 Mbps HD
+      });
+
+      recordedChunks = [];
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        recordingBadge.classList.remove('active');
+        recordBtn.textContent = '🎥 Record & Download Video';
+        recordBtn.style.background = '';
+
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `BREATHE-X_30s_Intro_Pitch_${Date.now()}.webm`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      };
+
+      mediaRecorder.start();
+      seekTo(0);
+      playVideo();
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+    }
+
+    recordBtn.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    });
+
+    // Initial first frame render
+    renderScene(0);
+  </script>
+</body>
+</html>
